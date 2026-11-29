@@ -227,9 +227,10 @@ function renderProductForm() {
       <div class="row"><button type="button" class="btn sm" data-act="pfItemAdd">+ Thêm mặt hàng</button><span class="grow"></span><span class="ps num">Giá lẻ cộng lại ${money(comboRetail)}${seeCost() ? ` · vốn ${money(comboCost)}` : ""}</span></div>
       <div class="ps">Bán combo sẽ tự trừ kho từng mặt hàng bên trong.</div></fieldset>` :
     `<fieldset class="card stack" style="margin:0"><legend class="lbl" style="padding:0 6px">Đơn vị lớn (thùng, lốc, cây…)</legend>
+      <div class="ps">Ví dụ bán cả gói lẫn hộp: Đơn vị tính = <b>gói</b>; ở đây thêm đơn vị lớn tên <b>Hộp</b>, <b>1 Hộp = 18 gói</b>.</div>
       ${f.units.map((u, i) => `<div class="grid3" style="grid-template-columns:1fr 90px 1fr 1fr 30px;align-items:end">
         <div class="field"><label>Tên</label><input class="in sm" data-in="pfu" data-i="${i}" data-f="name" value="${esc(u.name)}" list="dlUnit"></div>
-        <div class="field"><label>= ? ${esc(f.unit || "")}</label><input class="in sm num" data-in="pfu" data-i="${i}" data-f="ratio" value="${u.ratio ? fq(u.ratio) : ""}" inputmode="decimal"></div>
+        <div class="field"><label>1 ${esc(u.name || "đv lớn")} = ? ${esc(f.unit || "đv tính")}</label><input class="in sm num" data-in="pfu" data-i="${i}" data-f="ratio" value="${u.ratio ? fq(u.ratio) : ""}" inputmode="decimal"></div>
         <div class="field"><label>Giá bán</label><input class="in sm num" data-in="pfu" data-i="${i}" data-f="price" value="${u.price ? fmt(u.price) : ""}" inputmode="numeric"></div>
         <div class="field"><label>Mã vạch</label><input class="in sm num" data-in="pfu" data-i="${i}" data-f="barcode" value="${esc(u.barcode || "")}"></div>
         <button type="button" class="x" data-act="pfUnitRm" data-i="${i}" aria-label="Bỏ">×</button></div>`).join("") || '<div class="ps">Bán theo thùng/lốc với giá riêng, quét mã vạch thùng là ra giá thùng.</div>'}
