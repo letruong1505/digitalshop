@@ -22,6 +22,19 @@ VIEWS.customers = function () {
         <span class="meta">${c.phone ? esc(c.phone) + " · " : ""}${esc(c.code)}${c.points ? " · " + fmt(c.points) + " điểm" : ""}${c.spend ? " · đã mua " + fmt(c.spend) : ""}${c.last ? " · giao dịch " + new Date(c.last).toLocaleDateString("vi-VN") : ""}${c.note ? " · " + esc(c.note) : ""}</span></button>`).join("")}
     </div></div>`;
 };
+async function walkinSummary(per) {
+  const d = new Date(); d.setHours(0, 0, 0, 0); let from = 0, to = 0;
+  if (per === "today") from = d.getTime(); else if (per === "7d") from = d.getTime() - 6 * 864e5; else if (per === "month") { d.setDate(1); from = d.getTime(); }
+  let w; try { w = await api("GET", `/api/walkin?from=${from}&to=${to}`); } catch (e) { if ($("#wkSum")) $("#wkSum").innerHTML = `<div class="ps">Không tải được: ${esc(e.message)}</div>`; return; }
+  const el = $("#wkSum"); if (!el) return;
+  el.innerHTML = !w.count ? `<div class="ps">Chưa có hóa đơn bán lẻ trong kỳ này.</div>` : `<div class="sumrow"><div><div class="lbl">Doanh thu khách lẻ</div><div class="due">${money(w.spend)}</div></div><div class="ps" style="text-align:right">${fmt(w.count)} hóa đơn</div></div>
+    <div class="lbl" style="margin:8px 0 4px">Theo mặt hàng</div>
+    <div class="tbl"><table><thead><tr><th>Mặt hàng</th><th class="r">Số lượng</th><th class="r">Thành tiền</th></tr></thead><tbody>${w.items.map(x => `<tr><td>${esc(x.name)}</td><td class="r num">${fq(x.qty)} ${esc(x.unit)}</td><td class="r num">${money(x.amount)}</td></tr>`).join("")}
+      ${w.disc > 0.5 ? `<tr><td class="ps" colspan="2">Giảm giá chung trên hóa đơn</td><td class="r num">−${money(w.disc)}</td></tr>` : ""}<tr><td colspan="2"><b>Tổng</b></td><td class="r num"><b>${money(w.spend)}</b></td></tr></tbody></table></div>
+    <div class="lbl" style="margin:8px 0 4px">Theo người bán</div>
+    <div class="tbl"><table><thead><tr><th>Người bán</th><th class="r">Số đơn</th><th class="r">Doanh thu</th></tr></thead><tbody>${w.staff.map(x => `<tr><td>${esc(x.name || "—")}</td><td class="r num">${fmt(x.count)}</td><td class="r num">${money(x.amount)}</td></tr>`).join("")}</tbody></table></div>`;
+}
+ON_CHANGE.wkPeriod = el => walkinSummary(el.value);
 async function loadWalkin() {
   if (S.view !== "customers") return;
   try { const w = await api("GET", "/api/walkin"); const ch = !S.walkin || JSON.stringify(w) !== JSON.stringify(S.walkin); S.walkin = w; if (ch && S.view === "customers" && document.activeElement?.id !== "cQ") VIEWS.customers(); } catch (e) { /* ngoại tuyến: bỏ qua */ }
@@ -58,7 +71,9 @@ async function partyDetail(kind, id) {
   const isC = kind === "cust";
   const st = S.settings;
   openSheet(`<div class="sheet-h"><h2 ${isC ? 'style="font-family:var(--f-hand);font-size:28px;font-weight:400"' : ""}>${esc(p.name)}</h2><button class="x" data-act="close" aria-label="Đóng">×</button></div>
-    ${W ? `<div class="ps">Các hóa đơn bán cho khách không lưu tên. Chạm vào hóa đơn để xem chi tiết, in lại.</div>` : `    <div class="sumrow"><div><div class="lbl">${isC ? "Khách đang nợ" : "Mình đang nợ"}</div><div class="due" style="color:${p.debt > 0 ? "var(--red)" : "var(--green-text)"}">${money(p.debt)}</div></div>
+    ${W ? `<div class="ps">Các hóa đơn bán cho khách không lưu tên, tổng hợp theo mặt hàng và người bán. Chạm vào hóa đơn bên dưới để xem chi tiết, in lại.</div>
+      <div class="row"><select id="wkPeriod" class="in" style="width:auto" data-ch="wkPeriod"><option value="today">Hôm nay</option><option value="7d">7 ngày qua</option><option value="month">Tháng này</option><option value="all">Tất cả</option></select></div>
+      <div id="wkSum"><div class="muted">Đang tính…</div></div>` : `    <div class="sumrow"><div><div class="lbl">${isC ? "Khách đang nợ" : "Mình đang nợ"}</div><div class="due" style="color:${p.debt > 0 ? "var(--red)" : "var(--green-text)"}">${money(p.debt)}</div></div>
       <div style="text-align:right">${p.phone ? `<div class="num" style="user-select:all;font-weight:700">${esc(p.phone)}</div>` : ""}<div class="ps">${esc(p.code)}${p.addr ? " · " + esc(p.addr) : ""}</div><div class="ps">${esc(p.note || "")}</div></div></div>
     ${isC && ((S.settings.loyalty || {}).on || p.points) ? `<div class="card" style="padding:10px 12px"><div class="row"><div class="grow"><div class="lbl">Điểm tích lũy</div><div class="num" style="font-size:20px;font-weight:700">${fmt(p.points || 0)} điểm${(S.settings.loyalty || {}).pointValue ? ` <span class="ps">≈ ${money((p.points || 0) * S.settings.loyalty.pointValue)}</span>` : ""}</div></div>${can("manage") ? `<button class="btn sm" data-act="ptsAdj" data-id="${esc(id)}">Cộng / trừ điểm</button>` : ""}</div></div>` : ""}
     <div class="card stack" style="padding:12px">
@@ -72,6 +87,7 @@ async function partyDetail(kind, id) {
       <button class="btn sm" data-act="pdEdit" data-k="${kind}" data-id="${esc(id)}">Sửa thông tin</button><span class="grow"></span>
       ${isOwner() && !p.debt ? `<button class="btn sm danger" data-act="pdDel" data-k="${kind}" data-id="${esc(id)}" data-confirm="Bấm lần nữa để xóa">Xóa</button>` : ""}</div>`}
     <div><div class="lbl" style="margin-bottom:6px">Lịch sử</div><div id="pdHist"><div class="muted">Đang tải…</div></div></div>`);
+  if (W) walkinSummary("today");
   const h = await run(() => api("GET", `/api/${isC ? "customers" : "suppliers"}/${id}/history`)); if (!h || !$("#pdHist")) return;
   $("#pdHist").innerHTML = h.length ? `<div class="tbl"><table><tbody>${h.map(x => {
     let what, eff;

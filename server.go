@@ -167,18 +167,57 @@ func (s *Server) routes() {
 	s.licRoutes(m)
 	s.updRoutes(m)
 	m.HandleFunc("GET /api/walkin", s.auth("", func(w http.ResponseWriter, r *http.Request, u *User) {
+		from, _ := strconv.ParseInt(r.URL.Query().Get("from"), 10, 64)
+		to, _ := strconv.ParseInt(r.URL.Query().Get("to"), 10, 64)
+		type itemRow struct {
+			PID, Name, Unit string
+			Qty, Amount float64
+		}
+		type staffRow struct {
+			Name   string
+			Count  int
+			Amount float64
+		}
 		var n int
-		var spend float64
+		var spend, gross float64
 		var last int64
+		items, staffs := map[string]*itemRow{}, map[string]*staffRow{}
 		s.db.Read(func(st *State) {
 			for _, inv := range st.Invoices {
 				if inv.CustID != "" || inv.Void { continue }
+				if (from > 0 && inv.Time < from) || (to > 0 && inv.Time >= to) { continue }
 				n++
 				spend += inv.Total
 				if inv.Time > last { last = inv.Time }
+				sr := staffs[inv.Staff]
+				if sr == nil { sr = &staffRow{Name: inv.Staff}; staffs[inv.Staff] = sr }
+				sr.Count++
+				sr.Amount += inv.Total
+				for _, l := range inv.Lines {
+					key := l.PID
+					if key == "" { key = l.Name }
+					it := items[key]
+					if it == nil {
+						it = &itemRow{PID: l.PID, Name: l.Name, Unit: l.Unit}
+						if p := st.Products[l.PID]; p != nil { it.Name, it.Unit = p.Name, p.Unit }
+						items[key] = it
+					}
+					ra := l.Ratio
+					if ra <= 0 { ra = 1 }
+					amt := l.Qty*l.Price - l.PromoDisc
+					it.Qty += l.Qty * ra
+					it.Amount += amt
+					gross += amt
+				}
 			}
 		})
-		writeJSON(w, map[string]any{"count": n, "spend": spend, "last": last})
+		il := make([]map[string]any, 0, len(items))
+		for _, it := range items { il = append(il, map[string]any{"pid": it.PID, "name": it.Name, "unit": it.Unit, "qty": r3(it.Qty), "amount": it.Amount}) }
+		sort.Slice(il, func(i, j int) bool { return il[i]["amount"].(float64) > il[j]["amount"].(float64) })
+		sl := make([]map[string]any, 0, len(staffs))
+		for _, x := range staffs { sl = append(sl, map[string]any{"name": x.Name, "count": x.Count, "amount": x.Amount}) }
+		sort.Slice(sl, func(i, j int) bool { return sl[i]["amount"].(float64) > sl[j]["amount"].(float64) })
+		writeJSON(w, map[string]any{"count": n, "spend": spend, "last": last, "items": il, "staff": sl, "disc": gross - spend})
 	}))
 	m.HandleFunc("GET /api/ping", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("taphoax")) })
 
