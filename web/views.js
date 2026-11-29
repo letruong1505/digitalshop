@@ -213,7 +213,7 @@ function renderProductForm() {
       ${f.isCombo ? "" : `<div class="field"><label for="pf-unit">Đơn vị tính nhỏ nhất * (vd gói, chai, lon)</label><input id="pf-unit" class="in" list="dlUnit" data-in="pf" data-f="unit" required value="${esc(f.unit || "")}"><datalist id="dlUnit">${ul.map(u => `<option value="${u}">`).join("")}</datalist></div>`}
       <div class="field"><label for="pf-price">Giá bán *</label><input id="pf-price" class="in num" data-in="pf" data-f="price" inputmode="numeric" required value="${f.price === "" ? "" : fmt(f.price)}" placeholder="vd 4.500 hoặc 4,5k"></div>
       ${f.isCombo ? "" : `<div class="field"><label for="pf-cost">Giá vốn${isNew ? "" : " (bình quân)"}</label><input id="pf-cost" class="in num" data-in="pf" data-f="cost" inputmode="numeric" value="${f.cost === "" || f.cost == null ? "" : fmt(f.cost)}"></div>
-      <div class="field"><label for="pf-stock">${isNew ? "Tồn đầu kỳ" : "Tồn thực tế (sửa = kiểm kho)"}</label><input id="pf-stock" class="in num" data-in="pf" data-f="setStock" inputmode="decimal" value="${isNew ? esc(f.setStock || "") : fq(f.stock)}"></div>
+      <div class="field"><label for="pf-stock">${isNew ? "Tồn đầu kỳ" : "Tồn thực tế (sửa = kiểm kho)"}</label><input id="pf-stock" class="in num" data-in="pf" data-f="setStock" inputmode="decimal" value="${isNew ? esc(f.setStock || "") : esc(String(f.setStock ?? fq(f.stock)))}"></div>
       ${isNew ? `<div class="field"><label for="pf-exp">Hạn sử dụng của số tồn này</label><input id="pf-exp" type="date" class="in" data-in="pf" data-f="stockExp" value="${esc(f.stockExp || "")}"></div>` : ""}
       <div class="field"><label for="pf-min">Báo sắp hết khi còn ≤</label><input id="pf-min" class="in num" data-in="pf" data-f="min" inputmode="decimal" value="${fq(f.min || 0)}"></div>
       <div class="field"><label for="pf-loc">Vị trí trong tiệm</label><input id="pf-loc" class="in" data-in="pf" data-f="location" value="${esc(f.location || "")}" placeholder="vd Kệ 2 tầng trên, Tủ mát"></div>`}
@@ -234,7 +234,11 @@ function renderProductForm() {
         <div class="field"><label>Giá bán</label><input class="in sm num" data-in="pfu" data-i="${i}" data-f="price" value="${u.price ? fmt(u.price) : ""}" inputmode="numeric"></div>
         <div class="field"><label>Mã vạch</label><input class="in sm num" data-in="pfu" data-i="${i}" data-f="barcode" value="${esc(u.barcode || "")}"></div>
         <button type="button" class="x" data-act="pfUnitRm" data-i="${i}" aria-label="Bỏ">×</button></div>`).join("") || '<div class="ps">Bán theo thùng/lốc với giá riêng, quét mã vạch thùng là ra giá thùng.</div>'}
-      <div><button type="button" class="btn sm" data-act="pfUnitAdd">+ Thêm đơn vị</button></div></fieldset>
+      <div><button type="button" class="btn sm" data-act="pfUnitAdd">+ Thêm đơn vị</button></div>
+      ${!isNew && f.unit ? `<div class="card stack" style="margin:0;background:var(--bg2,transparent)"><div class="ps"><b>Bán lẻ theo đơn vị nhỏ hơn?</b> Đang để đơn vị tính là <b>${esc(f.unit)}</b>. Nếu 1 ${esc(f.unit)} gồm nhiều gói/chai/lon bán lẻ, bấm chuyển: ${esc(f.unit)} thành đơn vị lớn, tồn kho và giá tự quy đổi.</div>
+        <div class="row" style="align-items:end"><div class="field grow"><label>Tên đơn vị nhỏ</label><input class="in sm" data-in="pfs" data-f="name" placeholder="gói" value="${esc((f.split || {}).name ?? "gói")}"></div>
+        <div class="field grow"><label>1 ${esc(f.unit)} = ? đơn vị nhỏ</label><input class="in sm num" data-in="pfs" data-f="n" inputmode="decimal" value="${esc((f.split || {}).n ?? ((f.units || []).find(u => String(u.name).toLowerCase() === String(f.unit).toLowerCase()) || {}).ratio ?? "")}"></div>
+        <button type="button" class="btn sm pri" data-act="pfSplit">Chuyển</button></div></div>` : ""}</fieldset>
     ${!isNew && f.lots.length ? `<fieldset class="card stack" style="margin:0"><legend class="lbl" style="padding:0 6px">Lô hàng theo hạn sử dụng</legend>
       ${f.lots.slice().sort((a, b) => a.exp.localeCompare(b.exp)).map(l => { const i = f.lots.indexOf(l); const left = daysTo(l.exp); return `<div class="row"><input type="date" class="in sm" style="width:auto" data-in="pfl" data-i="${i}" value="${esc(l.exp)}" aria-label="Hạn sử dụng"><span class="num"><b>${fq(l.qty)}</b> ${esc(f.unit)}</span><span class="pill ${l.exp < td ? "red" : left <= (S.settings.expDanger || 7) ? "red" : left <= (S.settings.expWarn || 30) ? "amber" : "green"}">${l.exp < td ? "đã hết hạn" : "còn " + left + " ngày"}</span><span class="ps grow">nhập ${vnDate(l.in)}</span><button type="button" class="x" data-act="pfLotRm" data-i="${i}" title="Bỏ theo dõi hạn lô này">×</button></div>`; }).join("")}
       <div class="ps">Phần tồn không thuộc lô nào: ${fq(Math.max(0, f.stock - f.lots.reduce((a, l) => a + l.qty, 0)))} ${esc(f.unit)}. Bán hàng tự trừ lô hạn gần nhất trước.</div></fieldset>` : ""}`}
@@ -244,6 +248,27 @@ function renderProductForm() {
   $("#pForm").addEventListener("submit", e => { e.preventDefault(); saveProductForm(); });
 }
 ON_INPUT.pf = el => { S.pf[el.dataset.f] = el.value; };
+ON_INPUT.pfs = el => { S.pf.split = S.pf.split || {}; S.pf.split[el.dataset.f] = el.value; };
+ACT.pfSplit = () => {
+  const f = S.pf, sp = f.split || {};
+  const el = document.querySelector('[data-in="pfs"][data-f="name"]'), en = document.querySelector('[data-in="pfs"][data-f="n"]');
+  const name = String((sp.name ?? (el && el.value)) || "gói").trim(), n = parseQty(sp.n ?? (en && en.value));
+  if (!name || !(n > 1)) return toast("Nhập tên đơn vị nhỏ (vd gói) và số lượng trong mỗi " + f.unit + " (lớn hơn 1)", true);
+  if (name.toLowerCase() === String(f.unit).toLowerCase()) return toast("Tên đơn vị nhỏ phải khác \"" + f.unit + "\"", true);
+  const oldU = f.unit, oldPrice = parseMoney(f.price), oldCost = parseMoney(f.cost || 0);
+  const dupIdx = (f.units || []).findIndex(u => u.ratio !== "" && String(u.name).trim().toLowerCase() === oldU.toLowerCase());
+  const dupPrice = dupIdx >= 0 ? parseMoney(f.units[dupIdx].price) : 0;
+  const others = (f.units || []).filter((u, i) => i !== dupIdx).map(u => ({ ...u, ratio: parseQty(u.ratio) * n }));
+  f.units = [{ name: oldU, ratio: n, price: oldPrice, barcode: "" }, ...others];
+  f.price = dupPrice > 0 ? dupPrice : Math.round(oldPrice / n);
+  f.cost = Math.round(oldCost / n);
+  f.min = parseQty(f.min || 0) * n;
+  f.setStock = parseQty(f.setStock ?? f.stock) * n;
+  f.lots = (f.lots || []).map(l => ({ ...l, qty: l.qty * n }));
+  f.unit = name; f.split = null;
+  renderProductForm();
+  toast(`Đã chuyển: 1 ${oldU} = ${fq(n)} ${name}, giá ${name} ${fmt(f.price)}. Kiểm tra rồi bấm Lưu thay đổi`);
+};
 ON_INPUT.pfu = el => { S.pf.units[+el.dataset.i][el.dataset.f] = el.value; };
 ON_INPUT.pfi = el => { S.pf.items[+el.dataset.i].qty = parseQty(el.value); };
 ON_INPUT.pfl = el => { S.pf.lots[+el.dataset.i].exp = el.value; };
