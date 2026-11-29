@@ -4,6 +4,7 @@
 /* ================= KHÁCH HÀNG (sổ nợ) ================= */
 S.cQ = ""; S.cOnlyDebt = false;
 VIEWS.customers = function () {
+  setTimeout(loadWalkin, 0);
   const all = [...S.customers.values()];
   const nq = norm(S.cQ);
   const items = all.filter(c => (!nq || norm(c.name + " " + c.phone + " " + c.code).includes(nq)) && (!S.cOnlyDebt || c.debt > 0))
@@ -13,6 +14,7 @@ VIEWS.customers = function () {
     <div class="row" style="margin-bottom:12px"><div class="search grow" style="min-width:220px">${icon("search")}<input id="cQ" class="in" type="search" autocomplete="off" placeholder="Tìm tên, số điện thoại" value="${esc(S.cQ)}"></div>
       <label class="check"><input type="checkbox" id="cOnlyDebt" ${S.cOnlyDebt ? "checked" : ""}> Chỉ khách đang nợ</label></div>
     <div class="ledger"><div class="ledger-head"><div><div class="lbl">Tổng tiền khách đang nợ</div><div class="hand num" style="color:var(--red)">${money(total)}</div></div><div class="ps" style="padding-bottom:4px">${owing} khách đang nợ · ${all.length} khách trong sổ</div></div>
+    ${!nq || norm("khach le").includes(nq) ? `<button class="debtrow" data-act="custOpenD" data-id="walkin"><span class="idx num">•</span><span class="who">Khách lẻ</span><span class="amt num zero">không nợ</span><span class="meta">${S.walkin ? `${fmt(S.walkin.count)} hóa đơn · đã mua ${fmt(S.walkin.spend)}${S.walkin.last ? " · giao dịch " + new Date(S.walkin.last).toLocaleDateString("vi-VN") : ""}` : "Bán không lưu tên khách · đang tải…"}</span></button>` : ""}
     ${!all.length ? `<div style="padding:20px 16px 20px 60px" class="muted">Sổ còn trống. Bấm <b>Nhập từ Excel</b> để lấy danh sách khách và công nợ từ KiotViet/MISA, hoặc bấm + Khách hàng.</div>` :
       !items.length ? `<div style="padding:20px 16px 20px 60px" class="muted">Không tìm thấy khách “${esc(S.cQ)}”.</div>` :
       items.slice(0, 500).map((c, i) => `<button class="debtrow" data-act="custOpenD" data-id="${esc(c.id)}"><span class="idx num">${i + 1}</span><span class="who">${esc(c.name)}${c.tier ? ` <span class="pill amber">${esc(c.tier)}</span>` : ""}</span>
@@ -20,6 +22,10 @@ VIEWS.customers = function () {
         <span class="meta">${c.phone ? esc(c.phone) + " · " : ""}${esc(c.code)}${c.points ? " · " + fmt(c.points) + " điểm" : ""}${c.spend ? " · đã mua " + fmt(c.spend) : ""}${c.last ? " · giao dịch " + new Date(c.last).toLocaleDateString("vi-VN") : ""}${c.note ? " · " + esc(c.note) : ""}</span></button>`).join("")}
     </div></div>`;
 };
+async function loadWalkin() {
+  if (S.view !== "customers") return;
+  try { const w = await api("GET", "/api/walkin"); const ch = !S.walkin || JSON.stringify(w) !== JSON.stringify(S.walkin); S.walkin = w; if (ch && S.view === "customers" && document.activeElement?.id !== "cQ") VIEWS.customers(); } catch (e) { /* ngoại tuyến: bỏ qua */ }
+}
 ON_INPUT.cQ = el => { S.cQ = el.value; VIEWS.customers(); };
 ON_CHANGE.cOnlyDebt = el => { S.cOnlyDebt = el.checked; VIEWS.customers(); };
 
@@ -47,11 +53,12 @@ ACT.suppNew = () => partyForm("supp");
 ACT.suppOpenD = b => partyDetail("supp", b.dataset.id);
 
 async function partyDetail(kind, id) {
-  const m = kind === "cust" ? S.customers : S.suppliers, p = m.get(id); if (!p) return;
+  const W = kind === "cust" && id === "walkin"; // "Khách lẻ": hóa đơn bán không gắn khách
+  const m = kind === "cust" ? S.customers : S.suppliers, p = W ? { name: "Khách lẻ", debt: 0, code: "", note: "" } : m.get(id); if (!p) return;
   const isC = kind === "cust";
   const st = S.settings;
   openSheet(`<div class="sheet-h"><h2 ${isC ? 'style="font-family:var(--f-hand);font-size:28px;font-weight:400"' : ""}>${esc(p.name)}</h2><button class="x" data-act="close" aria-label="Đóng">×</button></div>
-    <div class="sumrow"><div><div class="lbl">${isC ? "Khách đang nợ" : "Mình đang nợ"}</div><div class="due" style="color:${p.debt > 0 ? "var(--red)" : "var(--green-text)"}">${money(p.debt)}</div></div>
+    ${W ? `<div class="ps">Các hóa đơn bán cho khách không lưu tên. Chạm vào hóa đơn để xem chi tiết, in lại.</div>` : `    <div class="sumrow"><div><div class="lbl">${isC ? "Khách đang nợ" : "Mình đang nợ"}</div><div class="due" style="color:${p.debt > 0 ? "var(--red)" : "var(--green-text)"}">${money(p.debt)}</div></div>
       <div style="text-align:right">${p.phone ? `<div class="num" style="user-select:all;font-weight:700">${esc(p.phone)}</div>` : ""}<div class="ps">${esc(p.code)}${p.addr ? " · " + esc(p.addr) : ""}</div><div class="ps">${esc(p.note || "")}</div></div></div>
     ${isC && ((S.settings.loyalty || {}).on || p.points) ? `<div class="card" style="padding:10px 12px"><div class="row"><div class="grow"><div class="lbl">Điểm tích lũy</div><div class="num" style="font-size:20px;font-weight:700">${fmt(p.points || 0)} điểm${(S.settings.loyalty || {}).pointValue ? ` <span class="ps">≈ ${money((p.points || 0) * S.settings.loyalty.pointValue)}</span>` : ""}</div></div>${can("manage") ? `<button class="btn sm" data-act="ptsAdj" data-id="${esc(id)}">Cộng / trừ điểm</button>` : ""}</div></div>` : ""}
     <div class="card stack" style="padding:12px">
@@ -63,7 +70,7 @@ async function partyDetail(kind, id) {
     <div class="row">${isC && p.debt > 0 ? `<button class="btn sm" data-act="remind" data-id="${esc(id)}">Sao chép tin nhắn nhắc nợ</button>${st.acct ? `<button class="btn sm" data-act="debtQR" data-id="${esc(id)}">Mã QR trả nợ</button>` : ""}` : ""}
       ${!isC && can("stock") ? `<button class="btn sm" data-act="suppReturn" data-id="${esc(id)}">Trả hàng nhà cung cấp</button>` : ""}
       <button class="btn sm" data-act="pdEdit" data-k="${kind}" data-id="${esc(id)}">Sửa thông tin</button><span class="grow"></span>
-      ${isOwner() && !p.debt ? `<button class="btn sm danger" data-act="pdDel" data-k="${kind}" data-id="${esc(id)}" data-confirm="Bấm lần nữa để xóa">Xóa</button>` : ""}</div>
+      ${isOwner() && !p.debt ? `<button class="btn sm danger" data-act="pdDel" data-k="${kind}" data-id="${esc(id)}" data-confirm="Bấm lần nữa để xóa">Xóa</button>` : ""}</div>`}
     <div><div class="lbl" style="margin-bottom:6px">Lịch sử</div><div id="pdHist"><div class="muted">Đang tải…</div></div></div>`);
   const h = await run(() => api("GET", `/api/${isC ? "customers" : "suppliers"}/${id}/history`)); if (!h || !$("#pdHist")) return;
   $("#pdHist").innerHTML = h.length ? `<div class="tbl"><table><tbody>${h.map(x => {

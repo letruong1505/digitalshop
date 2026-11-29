@@ -166,6 +166,20 @@ func (s *Server) routes() {
 	m := s.mux
 	s.licRoutes(m)
 	s.updRoutes(m)
+	m.HandleFunc("GET /api/walkin", s.auth("", func(w http.ResponseWriter, r *http.Request, u *User) {
+		var n int
+		var spend float64
+		var last int64
+		s.db.Read(func(st *State) {
+			for _, inv := range st.Invoices {
+				if inv.CustID != "" || inv.Void { continue }
+				n++
+				spend += inv.Total
+				if inv.Time > last { last = inv.Time }
+			}
+		})
+		writeJSON(w, map[string]any{"count": n, "spend": spend, "last": last})
+	}))
 	m.HandleFunc("GET /api/ping", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("taphoax")) })
 
 	m.HandleFunc("GET /api/status", func(w http.ResponseWriter, r *http.Request) {
@@ -349,8 +363,16 @@ func (s *Server) routes() {
 		}))
 		m.HandleFunc("GET /api/"+path+"/{id}/history", s.auth("", func(w http.ResponseWriter, r *http.Request, u *User) {
 			id := r.PathValue("id")
+			walk := kind == "cust" && id == "walkin" // khách lẻ: hóa đơn không gắn khách
+			if walk { id = "" }
 			items := []map[string]any{}
 			s.db.Read(func(st *State) {
+				if walk {
+					for _, rt := range st.Returns {
+						if rt.CustID != "" { continue }
+						items = append(items, map[string]any{"type": "return", "id": rt.ID, "code": rt.Code, "time": rt.Time, "total": rt.Total, "debtEffect": 0.0, "void": rt.Void, "lines": rt.Lines, "applyDebt": rt.ApplyDebt, "refund": rt.Refund, "refundMethod": rt.RefundMethod, "restock": rt.Restock, "note": rt.Note, "staff": rt.Staff, "debtAfter": rt.DebtAfter})
+					}
+				}
 				if kind == "cust" {
 					for _, inv := range st.Invoices {
 						if inv.CustID != id { continue }
@@ -384,14 +406,14 @@ func (s *Server) routes() {
 						items = append(items, map[string]any{"type": "sreturn", "id": rt.ID, "code": rt.Code, "time": rt.Time, "total": rt.Total, "debtEffect": eff, "void": rt.Void, "lines": rt.Lines, "applyDebt": rt.ApplyDebt, "refund": rt.Refund, "refundMethod": rt.RefundMethod, "note": rt.Note, "staff": rt.Staff, "debtAfter": rt.DebtAfter})
 					}
 				}
-				if kind == "cust" {
+				if kind == "cust" && !walk {
 					for _, e := range st.PtsLog {
 						if e.CustID != id { continue }
 						items = append(items, map[string]any{"type": "pts", "id": e.ID, "time": e.Time, "delta": e.Delta, "bal": e.Bal, "note": e.Note, "staff": e.Staff})
 					}
 				}
 				for _, e := range st.Cash {
-					if e.PartyID != id || e.PartyType != kind { continue }
+					if walk || e.PartyID != id || e.PartyType != kind { continue }
 					items = append(items, map[string]any{"type": "cash", "id": e.ID, "code": e.Code, "time": e.Time, "kind": e.Kind, "amount": e.Amount, "method": e.Method, "cat": e.Cat, "note": e.Note, "void": e.Void, "debtEffect": debtEffect(*e)})
 				}
 			})
