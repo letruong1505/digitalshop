@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"sort"
 	"strings"
 	"time"
@@ -588,6 +589,9 @@ func (db *DB) SaveProduct(req ProductReq, u *User) (*Product, error) {
 		for _, c := range in.Units {
 			c.Name = strings.TrimSpace(c.Name)
 			if c.Name == "" || c.Ratio <= 1 { continue }
+			if strings.EqualFold(c.Name, strings.TrimSpace(in.Unit)) {
+				return uerr("Đơn vị lớn \"%s\" trùng đơn vị tính \"%s\". Đơn vị tính phải là đơn vị NHỎ NHẤT (vd gói), còn đơn vị lớn là hộp = %s gói", c.Name, in.Unit, strings.TrimRight(strings.TrimRight(fmt.Sprintf("%.3f", c.Ratio), "0"), "."))
+			}
 			if c.Price <= 0 { c.Price = r0(in.Price * c.Ratio) }
 			units = append(units, c)
 		}

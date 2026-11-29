@@ -210,7 +210,7 @@ function renderProductForm() {
       <div class="field"><label for="pf-code">Mã hàng</label><input id="pf-code" class="in" data-in="pf" data-f="code" value="${esc(f.code || "")}" placeholder="để trống: tự tạo"></div>
       ${f.isCombo ? "" : `<div class="field"><label for="pf-bar">Mã vạch</label><input id="pf-bar" class="in num" data-in="pf" data-f="barcode" value="${esc(f.barcode || "")}" placeholder="quét hoặc gõ"></div>`}
       <div class="field"><label for="pf-group">Nhóm hàng</label><input id="pf-group" class="in" list="dlGroup" data-in="pf" data-f="group" value="${esc(f.group || "")}"><datalist id="dlGroup">${gl.map(g => `<option value="${esc(g)}">`).join("")}</datalist></div>
-      ${f.isCombo ? "" : `<div class="field"><label for="pf-unit">Đơn vị tính *</label><input id="pf-unit" class="in" list="dlUnit" data-in="pf" data-f="unit" required value="${esc(f.unit || "")}"><datalist id="dlUnit">${ul.map(u => `<option value="${u}">`).join("")}</datalist></div>`}
+      ${f.isCombo ? "" : `<div class="field"><label for="pf-unit">Đơn vị tính nhỏ nhất * (vd gói, chai, lon)</label><input id="pf-unit" class="in" list="dlUnit" data-in="pf" data-f="unit" required value="${esc(f.unit || "")}"><datalist id="dlUnit">${ul.map(u => `<option value="${u}">`).join("")}</datalist></div>`}
       <div class="field"><label for="pf-price">Giá bán *</label><input id="pf-price" class="in num" data-in="pf" data-f="price" inputmode="numeric" required value="${f.price === "" ? "" : fmt(f.price)}" placeholder="vd 4.500 hoặc 4,5k"></div>
       ${f.isCombo ? "" : `<div class="field"><label for="pf-cost">Giá vốn${isNew ? "" : " (bình quân)"}</label><input id="pf-cost" class="in num" data-in="pf" data-f="cost" inputmode="numeric" value="${f.cost === "" || f.cost == null ? "" : fmt(f.cost)}"></div>
       <div class="field"><label for="pf-stock">${isNew ? "Tồn đầu kỳ" : "Tồn thực tế (sửa = kiểm kho)"}</label><input id="pf-stock" class="in num" data-in="pf" data-f="setStock" inputmode="decimal" value="${isNew ? esc(f.setStock || "") : fq(f.stock)}"></div>
@@ -266,6 +266,8 @@ async function saveProductForm() {
     const want = parseQty(f.setStock ?? f.stock);
     if (f.setStock !== undefined && String(f.setStock).trim() !== "" && want !== f.stock) body.setStock = want;
   }
+  { const bu = String(body.unit || "").trim().toLowerCase(), dup = body.units.find(u => u.name && u.ratio > 1 && u.name.toLowerCase() === bu);
+    if (dup) return toast(`Đơn vị lớn "${dup.name}" đang trùng đơn vị tính "${body.unit}". Hãy đổi Đơn vị tính thành đơn vị nhỏ nhất (vd gói), đơn vị lớn là ${dup.name} = ${fq(dup.ratio)} gói.`, true); }
   if (!body.price && !confirmZero()) return;
   const r = await run(() => api("POST", "/api/products", body), f.id ? "Đã lưu " + body.name : "Đã thêm " + body.name);
   if (r) {

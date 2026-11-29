@@ -170,7 +170,7 @@ function renderCart() {
   h += `<div class="lines">` + t.lines.map((l, i) => {
     const p = S.products.get(l.pid) || { name: "(đã xóa)", unit: l.unit, units: [] };
     const units = unitOptions(p);
-    const sw = units.length > 1 ? `<span class="unit">${units.map(u => `<button data-act="lineUnit" data-i="${i}" data-u="${esc(u.name)}" aria-pressed="${u.name === l.unit}">${esc(u.name)}</button>`).join("")}</span>` : `<span class="ps">${esc(l.unit)}</span>`;
+    const sw = units.length > 1 ? `<span class="unit">${units.map(u => `<button data-act="lineUnit" data-i="${i}" data-u="${esc(u.name)}" aria-pressed="${u.name === l.unit}">${esc(u.name)}${u.ratio > 1 ? ` <small>(${fq(u.ratio)} ${esc(p.unit)})</small>` : ""}</button>`).join("")}</span>` : `<span class="ps">${esc(l.unit)}</span>`;
     const e = expInfo(p), pl = t.promo && t.promo.lines && t.promo.lines[i];
     return `<div class="line"><div class="ln">${esc(p.name)}${e.level ? `<small style="color:var(--${e.level === "red" ? "red" : "amber"})">HSD gần nhất ${vnDate(e.near) || "—"}${e.expired ? ` · ${fq(e.expired)} ${esc(p.unit)} đã hết hạn` : ""}</small>` : ""}</div>
       <button class="x" data-act="lineRm" data-i="${i}" aria-label="Bỏ">×</button>
