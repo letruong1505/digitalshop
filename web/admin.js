@@ -703,7 +703,7 @@ ON_CHANGE.impHeader = el => impReconf({ header: Math.max(0, (+el.value || 1) - 1
 ACT.impCancel = () => { S.imp = null; VIEWS.import(); };
 ACT.impCommit = async b => {
   b.disabled = true;
-  const r = await run(() => api("POST", "/api/import/commit", { token: S.imp.token, mapping: S.imp.mapping, mode: S.imp.mode }));
+  const r = await run(() => api("POST", "/api/import/commit", { token: S.imp.token, mapping: S.imp.mapping, mode: S.imp.mode }, { timeout: 120000 }));
   b.disabled = false;
   if (r) { S.impRes = Object.assign(r, { kind: S.imp.kind, file: S.imp.fileName }); S.imp = null; await refresh(true); VIEWS.import(); }
 };
@@ -862,7 +862,7 @@ async function loadBackups() {
 }
 ACT.bkNow = async () => { if (await run(() => api("POST", "/api/backups"), r => "Đã sao lưu " + r.name)) loadBackups(); };
 ACT.bkFolder = () => run(() => api("POST", "/api/open-folder"), "Đã mở thư mục trên máy chính");
-ACT.bkRestore = async b => { if (await run(() => api("POST", "/api/backups/restore", { name: b.dataset.n }), "Đã khôi phục dữ liệu")) await refresh(); };
+ACT.bkRestore = async b => { if (await run(() => api("POST", "/api/backups/restore", { name: b.dataset.n }, { timeout: 60000 }), "Đã khôi phục dữ liệu")) await refresh(); };
 ON_CHANGE.bkUpload = async el => { const f = el.files[0]; if (!f) return; const fd = new FormData(); fd.append("file", f); if (await run(() => api("POST", "/api/backups/upload", fd), "Đã khôi phục từ file")) await refresh(); };
 ACT.shutdown = async () => { await api("POST", "/api/shutdown").catch(() => {}); clearInterval(pollT); $("#app").innerHTML = `<div class="login"><div class="box"><div class="sign"><small>Digital Shop</small><b>Đã tắt</b></div><p class="muted" style="margin:0;text-align:center">Dữ liệu đã được lưu. Mở lại bằng biểu tượng Digital Shop trên màn hình. Có thể đóng cửa sổ này.</p></div></div>`; };
 

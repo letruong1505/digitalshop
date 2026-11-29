@@ -109,7 +109,7 @@ async function api(method, path, body, opt = {}) {
     if (path === "/api/login") init.headers["X-DS-Client"] = "app";
     const ctl = new AbortController(); init.signal = ctl.signal; tm = setTimeout(() => ctl.abort(), opt.timeout || (S.offline ? 2500 : 10000)); // đang ngoại tuyến: không chờ lâu mỗi lần gọi
   }
-  try { res = await fetch(srvBase() + path, init); } catch (e) { const er = new Error("Mất kết nối với máy chủ Digital Shop. Kiểm tra máy tính chính còn bật phần mềm không."); er.net = true; throw er; }
+  try { res = await fetch(srvBase() + path, init); } catch (e) { const er = new Error(e && e.name === "AbortError" ? "Máy chủ Digital Shop phản hồi quá chậm. Kiểm tra wifi và máy tính chính rồi thử lại." : "Mất kết nối với máy chủ Digital Shop. Kiểm tra máy tính chính còn bật phần mềm không."); er.net = true; throw er; }
   finally { clearTimeout(tm); }
   if (res.status === 401 && !opt.noAuth) { showLogin(); throw new Error("Cần đăng nhập lại"); }
   const ct = res.headers.get("content-type") || "";
@@ -484,7 +484,7 @@ function printHtml(html, force) {
 }
 async function remotePrint(html, paper) {
   if (S.offline) return toast("Đang mất kết nối với máy tính, chưa in được. Phiếu vẫn được lưu, in lại sau khi có mạng.", true);
-  try { await api("POST", "/api/print", { html, paper }); toast("Đã gửi lệnh in tới máy tính"); }
+  try { await api("POST", "/api/print", { html, paper }, { timeout: 60000 }); toast("Đã gửi lệnh in tới máy tính"); }
   catch (e) { toast(e.message || "Không gửi được lệnh in", true); }
 }
 /* Đặt khổ trang đúng bằng chiều cao phiếu để máy in nhiệt không nhả thêm giấy trắng và cắt đúng chỗ. */
