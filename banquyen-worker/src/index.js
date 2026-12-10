@@ -4,6 +4,16 @@
 import { BUY_PAGE, ADMIN_PAGE } from "./pages.js";
 
 const PRODUCTS = { shop: "Digital Shop", fnb: "Digital FnB" };
+// Ưu đãi khi mua gói vĩnh viễn: khách chọn 1 trong 2: giảm tiền (discount) hoặc tặng máy in nhiệt (mã "pos" giữ nguyên để khỏi lệch dữ liệu cũ, giữ nguyên giá).
+const PERK = { shop: { plan: "life", discount: 500000 }, fnb: { plan: "life", discount: 500000 } };
+const perkOf = (product, plan) => (PERK[product] && PERK[product].plan === plan ? PERK[product] : null);
+// Giá gốc sau khi áp ưu đãi đã chọn (chưa tính mã đối tác). Không gửi perk thì mặc định chọn giảm tiền.
+function perkBase(product, plan, perk, list) {
+  const pk = perkOf(product, plan);
+  if (!pk) return { base: list, perk: "" };
+  const c = perk === "pos" ? "pos" : "discount";
+  return { base: c === "discount" ? list - pk.discount : list, perk: c };
+}
 const PLANS = { "1y": { label: "1 năm", years: 1 }, "2y": { label: "2 năm", years: 2 }, life: { label: "Vĩnh viễn", years: 0 } };
 const CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 const CODE_RE = /NLBQ[2-9A-HJ-NP-Z]{6}/g;
@@ -116,6 +126,7 @@ async function makeLicense(env, order) {
   }
   const lic = { v: 1, id: `NL-${today.slice(2).replace(/-/g, "")}-${randFrom("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567", 4)}`, m: fmtMachine(order.machine), shop: order.shop };
   if (order.mst) lic.mst = order.mst;
+  if (order.product === "fnb") lic.prod = "fnb"; // Digital FnB chỉ nhận mã có prod="fnb"
   lic.plan = env.PLAN === "co-ban" ? "co-ban" : "hddt";
   if (exp) lic.exp = exp;
   lic.iss = today;
@@ -139,7 +150,7 @@ let partnersReady = false;
 async function ensurePartners(env) {
   if (partnersReady) return;
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS partners (code TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', percent INTEGER NOT NULL, active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '')").run();
-  for (const col of ["partner TEXT NOT NULL DEFAULT ''", "discount INTEGER NOT NULL DEFAULT 0", "list_amount INTEGER NOT NULL DEFAULT 0"]) {
+  for (const col of ["partner TEXT NOT NULL DEFAULT ''", "discount INTEGER NOT NULL DEFAULT 0", "list_amount INTEGER NOT NULL DEFAULT 0", "perk TEXT NOT NULL DEFAULT ''"]) {
     try { await env.DB.prepare("ALTER TABLE orders ADD COLUMN " + col).run(); } catch (e) { /* đã có cột */ }
   }
   partnersReady = true;
@@ -160,7 +171,8 @@ async function partnerInfo(url, env) {
   const list = Number(prices(env)[product]?.[plan]);
   const p = await findPartner(env, url.searchParams.get("code"));
   if (!p || !Number.isInteger(list)) return fail("Mã đối tác không đúng hoặc đã ngừng áp dụng");
-  return json({ ok: true, percent: p.percent, list, amount: discounted(list, p.percent) });
+  const pb = perkBase(product, plan, url.searchParams.get("perk"), list);
+  return json({ ok: true, percent: p.percent, list: pb.base, amount: discounted(pb.base, p.percent) });
 }
 
 async function createOrder(req, env) {
@@ -173,12 +185,14 @@ async function createOrder(req, env) {
   const listAmount = Number(prices(env)[product]?.[plan]);
   if (!Number.isInteger(listAmount) || listAmount < 1000) return fail("Gói này chưa có giá, liên hệ Nam Linh Group");
   await ensurePartners(env);
-  let amount = listAmount, partner = "";
+  const pb = perkBase(product, plan, b.perk, listAmount);
+  const perk = pb.perk;
+  let amount = pb.base, partner = "";
   if (normPartner(b.partner)) {
     const p = await findPartner(env, b.partner);
     if (!p) return fail("Mã đối tác không đúng hoặc đã ngừng áp dụng. Xóa ô mã đối tác nếu bạn không có mã.");
     partner = p.code;
-    amount = discounted(listAmount, p.percent);
+    amount = discounted(pb.base, p.percent);
   }
   const machine = normMachine(b.machine);
   if (!/^[A-Z2-7]{16}$/.test(machine)) return fail("Mã máy phải gồm 16 ký tự dạng XXXX-XXXX-XXXX-XXXX. Lấy trong phần mềm: Cài đặt → Bản quyền.");
@@ -206,15 +220,15 @@ async function createOrder(req, env) {
     const code = "NLBQ" + randFrom(CODE_ALPHABET, 6);
     try {
       await env.DB.prepare(
-        "INSERT INTO orders (code,token,product,plan,amount,machine,shop,phone,email,mst,status,created_at,ip_hash,partner,discount,list_amount) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,'pending',?11,?12,?13,?14,?15)"
-      ).bind(code, token, product, plan, amount, machine, shop, phone, email, mst, Date.now(), iph, partner, listAmount - amount, listAmount).run();
+        "INSERT INTO orders (code,token,product,plan,amount,machine,shop,phone,email,mst,status,created_at,ip_hash,partner,discount,list_amount,perk) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,'pending',?11,?12,?13,?14,?15,?16)"
+      ).bind(code, token, product, plan, amount, machine, shop, phone, email, mst, Date.now(), iph, partner, listAmount - amount, listAmount, perk).run();
       if (amount === 0) {
         // Mã đối tác giảm 100%: không cần thanh toán, cấp mã kích hoạt ngay.
         await settle(env, { code, product, plan, machine, shop, mst }, "partner-free", 0, "Miễn phí theo mã đối tác " + partner);
         const o = await env.DB.prepare("SELECT license_key,license_id,exp FROM orders WHERE code=?1").bind(code).first();
-        return json({ code, token, amount: 0, status: "paid", key: o.license_key, id: o.license_id, exp: o.exp, product: PRODUCTS[product], plan: PLANS[plan].label, note: "Đơn miễn phí theo mã đối tác " + partner });
+        return json({ code, token, amount: 0, status: "paid", key: o.license_key, id: o.license_id, exp: o.exp, product: PRODUCTS[product], plan: PLANS[plan].label, perk, note: "Đơn miễn phí theo mã đối tác " + partner });
       }
-      return json({ code, token, amount, qr: qrUrl(env, amount, code), bank: bankInfo(env), product: PRODUCTS[product], plan: PLANS[plan].label });
+      return json({ code, token, amount, qr: qrUrl(env, amount, code), bank: bankInfo(env), product: PRODUCTS[product], plan: PLANS[plan].label, perk });
     } catch (e) {
       if (!/UNIQUE|constraint/i.test(String(e))) throw e;
     }
@@ -227,7 +241,7 @@ async function getOrder(url, env) {
   const t = url.searchParams.get("t") || "";
   const o = await env.DB.prepare("SELECT * FROM orders WHERE code=?1").bind(code).first();
   if (!o || !same(o.token, t)) return fail("Không tìm thấy đơn", 404);
-  const out = { code: o.code, status: o.status, amount: o.amount, product: PRODUCTS[o.product], plan: PLANS[o.plan]?.label, note: o.note || "" };
+  const out = { code: o.code, status: o.status, amount: o.amount, product: PRODUCTS[o.product], plan: PLANS[o.plan]?.label, perk: o.perk || "", note: o.note || "" };
   if (o.status === "pending") { out.qr = qrUrl(env, o.amount, o.code); out.bank = bankInfo(env); out.created = o.created_at; }
   if (o.status === "paid") { out.key = o.license_key; out.exp = o.exp; out.id = o.license_id; }
   return json(out);
@@ -342,7 +356,7 @@ async function admin(req, url, env) {
   if (path === "/admin/api/orders" && req.method === "GET") {
     await ensurePartners(env);
     const rows = await env.DB.prepare(
-      "SELECT code,product,plan,amount,machine,shop,phone,email,mst,status,created_at,paid_at,paid_amount,txn_id,license_id,license_key,exp,note,partner,discount FROM orders ORDER BY created_at DESC LIMIT 300"
+      "SELECT code,product,plan,amount,machine,shop,phone,email,mst,status,created_at,paid_at,paid_amount,txn_id,license_id,license_key,exp,note,partner,discount,perk FROM orders ORDER BY created_at DESC LIMIT 300"
     ).all();
     const tx = await env.DB.prepare("SELECT id,at,amount,content,order_code,result FROM txns WHERE result IN ('no-match','short','error','already-paid') ORDER BY at DESC LIMIT 50").all();
     return json({ orders: rows.results, odd: tx.results });
@@ -461,7 +475,7 @@ export default {
     try {
       if (req.method === "GET" && (p === "/" || p === "/mua")) return html(BUY_PAGE);
       if (req.method === "GET" && p === "/admin") return html(ADMIN_PAGE);
-      if (req.method === "GET" && p === "/api/config") return json({ prices: prices(env), products: PRODUCTS, plans: Object.fromEntries(Object.entries(PLANS).map(([k, v]) => [k, v.label])), bank: bankInfo(env) });
+      if (req.method === "GET" && p === "/api/config") return json({ prices: prices(env), products: PRODUCTS, plans: Object.fromEntries(Object.entries(PLANS).map(([k, v]) => [k, v.label])), bank: bankInfo(env), perks: PERK });
       if (req.method === "POST" && p === "/api/order") return await createOrder(req, env);
       if (req.method === "GET" && p === "/api/order") return await getOrder(url, env);
       if (req.method === "GET" && p === "/api/partner") return await partnerInfo(url, env);

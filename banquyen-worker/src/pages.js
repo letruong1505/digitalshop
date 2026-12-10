@@ -62,6 +62,11 @@ textarea{width:100%;min-height:96px;padding:10px;border:1px solid var(--line);bo
       <div id="spRow"><label for="sp">Phần mềm</label><select id="sp"></select></div>
       <label>Thời hạn bản quyền</label>
       <div class="plans" id="plans"></div>
+      <div id="perkBox" class="hide" style="margin-top:12px">
+        <label>Ưu đãi khi mua vĩnh viễn (chọn 1)</label>
+        <label class="chk"><input type="radio" name="perk" value="discount" checked><span id="perkDisc"></span></label>
+        <label class="chk"><input type="radio" name="perk" value="pos"><span>Tặng 1 máy in nhiệt (giữ nguyên giá, Nam Linh Group sẽ liên hệ qua số điện thoại để giao máy)</span></label>
+      </div>
       <p class="hint" id="planHint">Giá cho 1 máy chủ, gồm cập nhật và hỗ trợ trong thời hạn. Gia hạn trước khi hết hạn được cộng dồn.</p>
     </div>
     <div class="card">
@@ -150,6 +155,9 @@ textarea{width:100%;min-height:96px;padding:10px;border:1px solid var(--line);bo
       b.onclick = function () { sel.plan = k; renderPlans(); };
       box.appendChild(b);
     });
+    var pk = cfg.perks && cfg.perks[sp], show = !!(pk && pk.plan === sel.plan && p[sel.plan]);
+    $("perkBox").classList.toggle("hide", !show);
+    if (show) $("perkDisc").textContent = "Giảm " + money(pk.discount) + " (còn " + money(p[sel.plan] - pk.discount) + ")";
     $("title").textContent = "Mua bản quyền " + cfg.products[sp];
     document.title = "Mua bản quyền " + cfg.products[sp] + " · Nam Linh Group";
   }
@@ -174,7 +182,7 @@ textarea{width:100%;min-height:96px;padding:10px;border:1px solid var(--line);bo
     stopPoll();
     $("key").value = o.key;
     $("doneInfo").textContent = (o.product || "") + " · " + (o.plan || "") + (o.exp ? " · dùng đến hết ngày " + o.exp.split("-").reverse().join("/") : " · vĩnh viễn") + " · số bản quyền " + o.id;
-    $("doneNote").textContent = o.note || "";
+    $("doneNote").textContent = (o.note || "") + (o.perk === "pos" ? " Quà tặng: 1 máy in nhiệt. Nam Linh Group sẽ liên hệ qua số điện thoại bạn đã nhập để giao máy." : "");
     show("viewDone");
   }
 
@@ -197,12 +205,16 @@ textarea{width:100%;min-height:96px;padding:10px;border:1px solid var(--line);bo
     tick(); poll = setInterval(tick, 3000);
   }
 
+  function perkVal() {
+    if ($("perkBox").classList.contains("hide")) return "";
+    var r = document.querySelector('input[name="perk"]:checked'); return r ? r.value : "discount";
+  }
   function submit() {
     $("err").textContent = "";
     var body = {
       sp: $("sp").value, plan: sel.plan, machine: $("machine").value, shop: $("shop").value,
       phone: $("phone").value, email: $("email").value, mst: $("mst").value, agree: $("agree").checked,
-      partner: $("partner").value
+      partner: $("partner").value, perk: perkVal()
     };
     $("go").disabled = true;
     fetch("/api/order", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
@@ -221,7 +233,7 @@ textarea{width:100%;min-height:96px;padding:10px;border:1px solid var(--line);bo
     var c = $("partner").value.trim(), m = $("partnerMsg");
     m.textContent = ""; m.style.color = "";
     if (!c) return;
-    fetch("/api/partner?code=" + encodeURIComponent(c) + "&sp=" + encodeURIComponent($("sp").value) + "&plan=" + encodeURIComponent(sel.plan))
+    fetch("/api/partner?code=" + encodeURIComponent(c) + "&sp=" + encodeURIComponent($("sp").value) + "&plan=" + encodeURIComponent(sel.plan) + "&perk=" + encodeURIComponent(perkVal()))
       .then(function (r) { return r.json(); })
       .then(function (o) {
         if (o.error) { m.textContent = o.error; m.style.color = "#c0392b"; return; }
@@ -350,7 +362,7 @@ th{color:var(--mute);font-weight:600;white-space:nowrap}
       var rows = $("rows"); rows.textContent = "";
       j.orders.forEach(function (o) {
         var tr = document.createElement("tr");
-        cell(tr, dt(o.created_at)); cell(tr, o.code, "mono"); cell(tr, SP[o.product] || o.product); cell(tr, PL[o.plan] || o.plan);
+        cell(tr, dt(o.created_at)); cell(tr, o.code, "mono"); cell(tr, SP[o.product] || o.product); cell(tr, (PL[o.plan] || o.plan) + (o.perk === "pos" ? " + TẶNG MÁY IN NHIỆT" : o.perk === "discount" ? " (giảm 500k)" : ""));
         cell(tr, money(o.amount) + (o.discount > 0 ? " (giảm " + money(o.discount) + ")" : "")); cell(tr, o.partner || ""); cell(tr, o.shop); cell(tr, o.phone); cell(tr, o.machine, "mono");
         var t = cell(tr, o.status === "revoked" ? "Đã thu hồi" : o.status === "paid" ? "Đã cấp " + dt(o.paid_at) + (o.exp ? " · hết hạn " + o.exp : " · vĩnh viễn") : "Chờ thanh toán", o.status === "paid" ? "paid" : o.status === "revoked" ? "bad" : "pending");
         if (o.note) { var n = document.createElement("div"); n.className = "bad"; n.textContent = o.note; t.appendChild(n); }

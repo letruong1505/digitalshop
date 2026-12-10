@@ -17,7 +17,7 @@ BANK_QR = "MBBank"              # tên ngân hàng theo qr.sepay.vn
 PLAN = "hddt"
 # ---- Giá (đồng). SỬA TẠI ĐÂY rồi chạy lại: npx wrangler deploy ----
 # Khi thử bằng tiền thật, tạm đặt giá nhỏ (vd 2000) rồi nhớ đặt lại.
-PRICES = '{"shop":{"1y":1500000,"2y":2700000,"life":4500000},"fnb":{"1y":1500000,"2y":2700000,"life":4500000}}'
+PRICES = '{"shop":{"1y":1500000,"2y":2700000,"life":5500000},"fnb":{"1y":1500000,"2y":2700000,"life":5500000}}'
 # Thông tin liên hệ hiển thị trên trang mua (tuỳ chọn), vd "Zalo 09xx xxx xxx"
 CONTACT = ""
 

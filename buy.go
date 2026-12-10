@@ -139,7 +139,7 @@ func (s *Server) buyRoutes(m *http.ServeMux) {
 		writeJSON(w, map[string]any{"config": cfg, "machine": machine, "shop": shop, "phone": phone, "product": buyProduct})
 	}))
 	m.HandleFunc("GET /api/license/buy/partner", s.auth("admin", func(w http.ResponseWriter, r *http.Request, u *User) {
-		q := url.Values{"sp": {buyProduct}, "plan": {r.URL.Query().Get("plan")}, "code": {r.URL.Query().Get("code")}}
+		q := url.Values{"sp": {buyProduct}, "plan": {r.URL.Query().Get("plan")}, "code": {r.URL.Query().Get("code")}, "perk": {r.URL.Query().Get("perk")}}
 		buyProxy(w, "GET", "/api/partner", q.Encode(), nil)
 	}))
 	m.HandleFunc("POST /api/license/buy/order", s.auth("admin", func(w http.ResponseWriter, r *http.Request, u *User) {
