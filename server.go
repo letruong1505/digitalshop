@@ -111,6 +111,7 @@ func (s *Server) user(r *http.Request) *User {
 	var u *User
 	s.db.Read(func(st *State) { if x := st.Users[ss.uid]; x != nil { cp := *x; u = &cp } })
 	if u != nil && u.LanOnly && !isLANReq(r) { return nil }
+	if u != nil { presNote(r, u) }
 	return u
 }
 
@@ -1102,6 +1103,7 @@ func (s *Server) routes() {
 	s.payFeedRoutes(m)
 	s.printRoutes(m)
 	s.apkRoutes(m)
+	s.presRoutes(m)
 	m.HandleFunc("POST /api/pay/config", s.auth("admin", func(w http.ResponseWriter, r *http.Request, u *User) {
 		var req struct {
 			Provider, SepayToken, PayosClientId, PayosApiKey, PayosChecksum string

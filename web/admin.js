@@ -713,6 +713,21 @@ function impResultHtml() {
     ${(r.errors || []).length ? `<div class="banner red" style="margin-bottom:14px;display:block">${r.errors.map(esc).join("<br>")}</div>` : ""}`;
 }
 
+/* Thiết bị và người đang kết nối vào máy chủ (làm mới mỗi 5 giây khi đang mở Cài đặt) */
+let presT;
+async function presLoad() {
+  clearInterval(presT);
+  const ago = s => s < 60 ? "vừa xong" : Math.floor(s / 60) + " phút trước";
+  const draw = async () => {
+    const b = $("#presBox"); if (!b) { clearInterval(presT); return; }
+    try {
+      const r = await api("GET", "/api/presence"), l = r.list || [];
+      b.innerHTML = l.length ? `<div class="tbl"><table><tbody>${l.map(e => `<tr><td style="width:18px"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${e.online ? "#22c55e" : "#9ca3af"}"></span></td><td class="pn">${esc(e.kind)} - ${esc(e.name)}</td><td class="ps">${esc(e.ip)}</td><td class="ps">${e.online ? "đang online" : "rời mạng " + ago(e.ago)}</td></tr>`).join("")}</tbody></table></div><div class="ps" style="margin-top:6px">Điện thoại tắt màn hình hoặc thoát app sẽ chuyển sang "rời mạng". Danh sách chỉ giữ trong lúc phần mềm đang chạy.</div>` : "Chưa có thiết bị nào kết nối.";
+    } catch (e) { /* bỏ qua, lần sau thử lại */ }
+  };
+  await draw(); presT = setInterval(draw, 5000);
+}
+
 /* ================= CÀI ĐẶT ================= */
 VIEWS.settings = function () {
   const st = S.settings, own = isAdmin();
@@ -786,13 +801,14 @@ VIEWS.settings = function () {
       <div id="updBox" class="ps"></div>
       <div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn" data-act="updCheck">Kiểm tra bản mới</button>
       <label class="check"><input type="checkbox" id="upd-auto" ${st.updateOff ? "" : "checked"}> Tự kiểm tra mỗi ngày</label></div></div>` : ""}
+    ${own ? `<div class="card stack" style="margin-top:14px"><h2>Thiết bị đang kết nối</h2><div id="presBox" class="ps">Đang tải…</div></div>` : ""}
     <div class="card stack" style="margin-top:14px"><h2>Giới thiệu & giấy phép</h2>
       <p class="ps" style="margin:0">Digital Shop ${esc(S.appVersion || "")} · Điều khoản sử dụng phiên bản ${esc(st.termsVersion || "1.0")}${st.termsAt ? ` · ${esc(st.termsBy || "chủ cửa hàng")} đồng ý ngày ${new Date(st.termsAt).toLocaleDateString("vi-VN")}` : ""}.</p>
       <div class="row"><button class="btn sm" data-act="legal" data-f="DieuKhoanSuDung">Xem điều khoản sử dụng</button><button class="btn sm" data-act="legal" data-f="GiayPhepBenThuBa">Giấy phép bên thứ ba</button></div></div>
     <div class="row" style="margin-top:14px"><span class="grow"></span><button class="btn" data-act="logout">Đăng xuất (${esc(S.me.name)})</button></div>
   </div>`;
   const f = $("#setForm"); if (f) f.addEventListener("submit", saveSettings);
-  if (own) { loadLic(); loadBackups(); loadExt(); }
+  if (own) { loadLic(); loadBackups(); loadExt(); presLoad(); }
   loadPrinters();
 };
 function usersHtml() {
