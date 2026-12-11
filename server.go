@@ -221,6 +221,12 @@ func (s *Server) routes() {
 		writeJSON(w, map[string]any{"count": n, "spend": spend, "last": last, "items": il, "staff": sl, "disc": gross - spend})
 	}))
 	m.HandleFunc("GET /api/ping", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("taphoax")) })
+	// điện thoại dò máy chủ trong mạng: chỉ lộ tên cửa hàng, mọi dữ liệu khác vẫn cần đăng nhập
+	m.HandleFunc("GET /api/hello", func(w http.ResponseWriter, r *http.Request) {
+		name := ""
+		s.db.Read(func(st *State) { name = st.Settings.ShopName })
+		writeJSON(w, map[string]string{"app": "taphoax", "name": name})
+	})
 
 	m.HandleFunc("GET /api/status", func(w http.ResponseWriter, r *http.Request) {
 		need := false

@@ -35,6 +35,63 @@ public class DsUpdater {
     @JavascriptInterface
     public boolean available() { return true; }
 
+    /** Dò máy chủ cùng mạng: quét dải /24 của wifi trên cổng máy chủ, hỏi /api/hello; trả danh sách qua window.dsScanResult. */
+    @JavascriptInterface
+    public void scan(final int port, final String ident) {
+        new Thread(new Runnable() { public void run() {
+            final java.util.List<String> found = java.util.Collections.synchronizedList(new java.util.ArrayList<String>());
+            try {
+                String ip = localIp();
+                if (ip != null) {
+                    final String pre = ip.substring(0, ip.lastIndexOf('.') + 1);
+                    java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(48);
+                    for (int i = 1; i <= 254; i++) {
+                        final String host = pre + i;
+                        pool.execute(new Runnable() { public void run() {
+                            try {
+                                HttpURLConnection c = (HttpURLConnection) new URL("http://" + host + ":" + port + "/api/hello").openConnection();
+                                c.setConnectTimeout(700); c.setReadTimeout(900); c.setUseCaches(false);
+                                if (c.getResponseCode() == 200) {
+                                    InputStream in = c.getInputStream();
+                                    byte[] buf = new byte[512]; int n = in.read(buf);
+                                    in.close();
+                                    if (n > 0) {
+                                        String b = new String(buf, 0, n, "UTF-8").trim();
+                                        if (b.startsWith("{") && b.contains("\"app\":\"" + ident + "\"")) found.add("{\"ip\":\"" + host + "\",\"port\":" + port + ",\"hello\":" + b + "}");
+                                    }
+                                }
+                            } catch (Exception e) { }
+                        } });
+                    }
+                    pool.shutdown();
+                    pool.awaitTermination(15, java.util.concurrent.TimeUnit.SECONDS);
+                }
+            } catch (Exception e) { }
+            StringBuilder sb = new StringBuilder("[");
+            synchronized (found) { for (int i = 0; i < found.size(); i++) { if (i > 0) sb.append(","); sb.append(found.get(i)); } }
+            sb.append("]");
+            js("window.dsScanResult&&window.dsScanResult(" + q(sb.toString()) + ")");
+        } }).start();
+    }
+
+    private static String localIp() {
+        String any = null;
+        try {
+            for (java.util.Enumeration<java.net.NetworkInterface> e = java.net.NetworkInterface.getNetworkInterfaces(); e.hasMoreElements();) {
+                java.net.NetworkInterface ni = e.nextElement();
+                if (!ni.isUp() || ni.isLoopback()) continue;
+                for (java.util.Enumeration<java.net.InetAddress> a = ni.getInetAddresses(); a.hasMoreElements();) {
+                    java.net.InetAddress ad = a.nextElement();
+                    if (ad instanceof java.net.Inet4Address && ad.isSiteLocalAddress()) {
+                        if (ni.getName().startsWith("wlan")) return ad.getHostAddress();
+                        if (any == null) any = ad.getHostAddress();
+                    }
+                }
+            }
+        } catch (Exception e) { }
+        return any;
+    }
+
     /** Tải và cài. Lần đầu Android hỏi cho phép "cài ứng dụng không rõ nguồn" cho Digital Shop. */
     @JavascriptInterface
     public void install(final String url) {

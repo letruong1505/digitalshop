@@ -375,6 +375,7 @@ async function boot() {
   let st;
   try { st = await api("GET", "/api/status", undefined, { noAuth: true, timeout: 3500 }); }
   catch (e) {
+    if (APP && e.net && !S._refound && typeof srvRefind === "function") { S._refound = true; if (await srvRefind()) return boot(); }
     if (APP && e.net && (store.get("tok", "") || store.get("offMe", "")) && await offLoadBoot()) { S.offline = true; await enterApp(); setOffline(true); return; } // mở app khi chưa có mạng: dùng dữ liệu lần cuối
     if (APP && e.net && await offHasUsers()) { let sn = ""; try { sn = (await offBootGet()).b.settings.shopName; } catch (x) {} return showLogin(sn); } // chưa đăng nhập mà máy chủ mất kết nối: nhân viên vẫn nhập PIN để vào bán hàng
     $("#app").innerHTML = `<div class="splash">${esc(e.message)}${APP ? `<div style="margin-top:14px;display:flex;gap:8px;justify-content:center"><button class="btn pri" onclick="boot()">Thử lại</button><button class="btn" data-act="srvSheet">Đổi máy chủ</button></div>` : ""}</div>`; return;

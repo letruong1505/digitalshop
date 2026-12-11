@@ -255,6 +255,7 @@ function showConnect(msg) {
     <p class="muted" style="margin:0;font-size:14px">Điện thoại cần cùng wifi với máy tính đang chạy Digital Shop. Trên máy tính, mở biểu tượng Digital Shop ở góc phải thanh tác vụ để xem địa chỉ (dạng 192.168.1.10:8686).</p>
     ${srvList().length ? `<div class="field"><label>Máy chủ đã lưu</label><div class="row" style="flex-wrap:wrap">${srvList().map((x, i) => `<button type="button" class="btn sm" data-act="srvPick" data-i="${i}">${esc(x.name)}</button>`).join("")}</div></div>` : ""}
     <div class="field"><label for="cn-name">Tên gọi (để nhớ, vd Cửa hàng 1)</label><input id="cn-name" class="in" placeholder="Cửa hàng chính" value="${esc(srvLabel(store.get("server", "")) === store.get("server", "").replace(/^https?:\/\//, "") ? "" : srvLabel(store.get("server", "")))}"></div>
+    <div id="cn-found"></div>
     <div class="field"><label for="cn-srv">Địa chỉ máy chủ</label><input id="cn-srv" class="in" inputmode="url" placeholder="192.168.1.10:8686" value="${esc(store.get("server", ""))}" required></div>
     <div class="field"><label>Máy này dùng để</label>
       <label class="check"><input type="radio" name="cn-mode" value="sell" ${store.get("mode", "sell") !== "display" ? "checked" : ""}> Bán hàng (có bán ngoại tuyến)</label>
@@ -263,6 +264,7 @@ function showConnect(msg) {
     <div id="cn-msg" class="ps" style="color:var(--red);min-height:18px">${esc(msg || "")}</div>
     <button class="btn pri lg" type="submit">Kết nối</button></form></div>`;
   document.querySelectorAll('input[name="cn-mode"]').forEach(r => r.onchange = () => { $("#cn-durow").hidden = r.value !== "display" || !r.checked; });
+  srvScanStart();
   $("#connForm").onsubmit = async ev => {
     ev.preventDefault();
     const srv = normServer($("#cn-srv").value), mode = document.querySelector('input[name="cn-mode"]:checked').value;
@@ -286,6 +288,40 @@ function showConnect(msg) {
     store.set("server", srv); store.set("mode", mode);
     boot();
   };
+}
+/* ---------- tự dò máy chủ trong cùng wifi (chỉ ứng dụng Android có DSUpdater.scan) ---------- */
+const SCAN_PORT = 8686, SCAN_IDENT = "taphoax";
+const scanOK = () => !!(window.DSUpdater && window.DSUpdater.scan);
+let scanCb = null;
+window.dsScanResult = txt => {
+  let l = []; try { l = JSON.parse(txt); } catch (e) {}
+  const f = scanCb; scanCb = null; if (f) f((Array.isArray(l) ? l : []).filter(x => x && typeof x.ip === "string" && /^[0-9.]+$/.test(x.ip) && x.hello && x.hello.app === SCAN_IDENT).map(x => ({ url: "http://" + x.ip + ":" + (x.port || SCAN_PORT), name: String(x.hello.name || "").slice(0, 60) })));
+};
+function srvScan() { return new Promise(res => { if (!scanOK()) return res([]); scanCb = res; try { window.DSUpdater.scan(SCAN_PORT, SCAN_IDENT); } catch (e) { scanCb = null; res([]); } }); }
+let scanFound = [];
+function srvScanDraw(busy) {
+  const el = $("#cn-found"); if (!el) return;
+  el.innerHTML = `<div class="field"><label>Máy chủ tìm thấy trong wifi</label>${scanFound.map((x, i) => `<button type="button" class="btn" style="justify-content:flex-start;margin-bottom:6px;width:100%" data-act="scanPick" data-i="${i}"><b>${esc(x.name || "Máy chủ")}</b>&nbsp;<span class="ps">${esc(x.url.replace(/^https?:\/\//, ""))}</span></button>`).join("")}${busy ? `<div class="ps">Đang tìm máy chủ…</div>` : scanFound.length ? "" : `<div class="ps">Chưa thấy máy chủ nào. Kiểm tra điện thoại cùng wifi với máy tính đang bật phần mềm, hoặc nhập địa chỉ bên dưới.</div>`}${busy ? "" : `<button type="button" class="btn sm" data-act="scanAgain">Tìm lại</button>`}</div>`;
+}
+async function srvScanStart() {
+  if (!scanOK()) return;
+  scanFound = []; srvScanDraw(true);
+  scanFound = await srvScan(); srvScanDraw(false);
+  // lần đầu dùng (chưa có địa chỉ) và chỉ thấy một máy chủ: điền sẵn
+  if (scanFound.length === 1 && $("#cn-srv") && !$("#cn-srv").value.trim()) { $("#cn-srv").value = scanFound[0].url.replace(/^https?:\/\//, ""); if (!$("#cn-name").value.trim()) $("#cn-name").value = scanFound[0].name; }
+}
+ACT.scanAgain = () => srvScanStart();
+ACT.scanPick = b => { const x = scanFound[+b.dataset.i]; if (!x) return; $("#cn-srv").value = x.url.replace(/^https?:\/\//, ""); $("#cn-name").value = x.name; };
+/* máy chủ đổi IP (router cấp lại): tự tìm lại đúng máy chủ theo tên đã lưu, chỉ khi không còn hóa đơn chờ đẩy */
+async function srvRefind() {
+  if (!scanOK()) return false;
+  const cur = store.get("server", ""); if (!cur) return false;
+  try { if ((await obAll()).some(x => !x.srv || x.srv === cur)) return false; } catch (e) { return false; }
+  const name = srvLabel(cur), l = await srvScan();
+  const hit = l.find(x => x.name && x.name === name) || (l.length === 1 && srvList().length <= 1 ? l[0] : null);
+  if (!hit || hit.url === cur) return false;
+  const all = srvList().map(x => x.url === cur ? { name: x.name, url: hit.url } : x);
+  store.set("servers", all); store.set("server", hit.url); store.set("tok", ""); return true;
 }
 ACT.connectEdit = () => { closeSheet(); showConnect(); };
 function openDisplayMode() { const u = store.get("displayUrl", ""); if (u) location.replace(u); else showConnect(); }
