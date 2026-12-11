@@ -261,6 +261,7 @@ function showConnect(msg) {
       <label class="check"><input type="radio" name="cn-mode" value="sell" ${store.get("mode", "sell") !== "display" ? "checked" : ""}> Bán hàng (có bán ngoại tuyến)</label>
       <label class="check"><input type="radio" name="cn-mode" value="display" ${store.get("mode", "sell") === "display" ? "checked" : ""}> Làm màn hình cho khách</label></div>
     <div class="field" id="cn-durow" ${store.get("mode", "sell") === "display" ? "" : "hidden"}><label for="cn-du">Địa chỉ màn hình khách</label><input id="cn-du" class="in" inputmode="url" placeholder="Dán địa chỉ từ Bán hàng → Màn hình khách" value="${esc(store.get("displayUrl", ""))}"></div>
+    <label class="check"><input type="checkbox" id="cn-rem" ${store.get("remember", true) !== false ? "checked" : ""}> Ghi nhớ máy chủ này (lần sau vào thẳng, không hỏi lại)</label>
     <div id="cn-msg" class="ps" style="color:var(--red);min-height:18px">${esc(msg || "")}</div>
     <button class="btn pri lg" type="submit">Kết nối</button></form></div>`;
   document.querySelectorAll('input[name="cn-mode"]').forEach(r => r.onchange = () => { $("#cn-durow").hidden = r.value !== "display" || !r.checked; });
@@ -285,7 +286,7 @@ function showConnect(msg) {
       store.set("tok", ""); S.offMe = null; store.set("offMe", ""); lastCacheV = null;
     }
     srvSave($("#cn-name").value, srv);
-    store.set("server", srv); store.set("mode", mode);
+    store.set("server", srv); store.set("mode", mode); store.set("remember", $("#cn-rem").checked); S._srvSession = true;
     boot();
   };
 }
@@ -311,7 +312,7 @@ async function srvScanStart() {
   if (scanFound.length === 1 && $("#cn-srv") && !$("#cn-srv").value.trim()) { $("#cn-srv").value = scanFound[0].url.replace(/^https?:\/\//, ""); if (!$("#cn-name").value.trim()) $("#cn-name").value = scanFound[0].name; }
 }
 ACT.scanAgain = () => srvScanStart();
-ACT.scanPick = b => { const x = scanFound[+b.dataset.i]; if (!x) return; $("#cn-srv").value = x.url.replace(/^https?:\/\//, ""); $("#cn-name").value = x.name; };
+ACT.scanPick = b => { const x = scanFound[+b.dataset.i]; if (!x) return; $("#cn-srv").value = x.url.replace(/^https?:\/\//, ""); $("#cn-name").value = x.name; $("#connForm").requestSubmit(); };
 /* máy chủ đổi IP (router cấp lại): tự tìm lại đúng máy chủ theo tên đã lưu, chỉ khi không còn hóa đơn chờ đẩy */
 async function srvRefind() {
   if (!scanOK()) return false;

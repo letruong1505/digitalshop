@@ -371,6 +371,7 @@ let pinBuf = "";
 async function boot() {
   if (APP && location.search.includes("connect=1")) { history.replaceState(null, "", location.pathname); return showConnect(); }
   if (APP && !store.get("server", "")) return showConnect();
+  if (APP && store.get("remember", true) === false && !S._srvSession) return showConnect(); // không ghi nhớ: mỗi lần mở app chọn lại máy chủ
   if (APP && store.get("mode", "sell") === "display") return openDisplayMode();
   let st;
   try { st = await api("GET", "/api/status", undefined, { noAuth: true, timeout: 3500 }); }
