@@ -111,7 +111,7 @@ async function api(method, path, body, opt = {}) {
   }
   try { res = await fetch(srvBase() + path, init); } catch (e) { const er = new Error(e && e.name === "AbortError" ? "Máy chủ Digital Shop phản hồi quá chậm. Kiểm tra wifi và máy tính chính rồi thử lại." : "Mất kết nối với máy chủ Digital Shop. Kiểm tra máy tính chính còn bật phần mềm không."); er.net = true; throw er; }
   finally { clearTimeout(tm); }
-  if (res.status === 401 && !opt.noAuth) { showLogin(); throw new Error("Cần đăng nhập lại"); }
+  if (res.status === 401 && !opt.noAuth) { S.me = null; if (!document.getElementById("pinIn")) showLogin(); throw new Error("Cần đăng nhập lại"); } // đang ở màn PIN thì không dựng lại (làm mất số đang nhập)
   const ct = res.headers.get("content-type") || "";
   const data = ct.includes("json") ? await res.json() : await res.text();
   if (!res.ok) throw new Error((data && data.error) || "Lỗi " + res.status);
@@ -411,8 +411,9 @@ function showSetup() {
     if (r) { await enterApp(); toast("Chào mừng! Bắt đầu bằng mục Nhập từ Excel (lấy dữ liệu KiotViet/MISA) hoặc Hàng hóa"); }
   });
 }
+const TOUCH = !!(window.matchMedia && matchMedia("(pointer: coarse)").matches);
 function showLogin(shop) {
-  clearInterval(pollT); closeSheet();
+  S.me = null; clearInterval(pollT); closeSheet();
   pinBuf = "";
   $("#app").innerHTML = `<div class="login"><div class="box">
     <div class="sign"><small>Digital Shop</small><b>${esc(shop || S.settings.shopName || "Đăng nhập")}</b></div>
@@ -422,7 +423,8 @@ function showLogin(shop) {
     <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, "C", 0, "OK"].map(k => `<button type="button" data-act="pin" data-k="${k}" ${k === "OK" ? 'style="background:var(--green);color:#fff;border-color:var(--green);font-size:17px"' : ""}>${k === "C" ? "Xóa" : k}</button>`).join("")}</div>
     ${APP ? `<button type="button" class="btn sm ghost" data-act="srvSheet" style="align-self:center">Máy chủ: ${esc(srvLabel(srvBase()))} · Đổi</button>` : ""}
   </div></div>`;
-  const pi = $("#pinIn"); pi.focus();
+  const pi = $("#pinIn");
+  if (TOUCH) { pi.readOnly = true; pi.setAttribute("inputmode", "none"); } else pi.focus(); // điện thoại: đã có bàn phím số trên màn hình, không bật bàn phím máy
   pi.addEventListener("keydown", e => { if (e.key === "Enter") doLogin(pi.value); });
 }
 ACT.pin = b => {
@@ -443,7 +445,7 @@ async function doLogin(pin) {
     } else toast(e.message, true);
   }
   if (r && r.token) store.set("tok", r.token);
-  if (r) { S.offMe = null; store.set("offMe", ""); await enterApp(); } else { const pi = $("#pinIn"); if (pi) { pi.value = ""; pi.focus(); } }
+  if (r) { S.offMe = null; store.set("offMe", ""); await enterApp(); } else { const pi = $("#pinIn"); if (pi) { pi.value = ""; if (!TOUCH) pi.focus(); } }
 }
 
 /* ---------- VietQR ---------- */
