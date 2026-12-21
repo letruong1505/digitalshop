@@ -15,7 +15,7 @@ function inChip(x) {
 
 VIEWS.inin = async function () {
   $("#main").innerHTML = `<div class="page"><div class="head"><h1>Hóa đơn đầu vào</h1>
-      <label class="btn sm" for="inFiles" style="cursor:pointer">${icon("import")} Thêm file XML / ZIP</label><input type="file" id="inFiles" accept=".xml,.zip" multiple hidden>
+      <button class="btn sm ghost" data-act="inFolder" title="Mở thư mục HoaDonMuaVao chứa file XML và PDF">Mở thư mục lưu file</button><label class="btn sm" for="inFiles" style="cursor:pointer">${icon("import")} Thêm file XML / ZIP</label><input type="file" id="inFiles" accept=".xml,.zip" multiple hidden>
       <button class="btn sm pri" data-act="gdtOpen">Lấy từ cổng thuế</button></div>
     <div id="gdtBar"></div>
     <div class="chips" style="margin-bottom:12px" id="inChips"></div>
@@ -42,7 +42,7 @@ function inRenderList() {
     ${rows.length ? `<div class="tbl"><table><thead><tr><th>Ngày</th><th>Người bán</th><th>Số hóa đơn</th><th class="r">Tổng thanh toán</th><th>Trạng thái</th><th></th></tr></thead><tbody>${rows.map(x => `<tr>
       <td class="num">${vnDate(x.date)}</td><td><div class="pn">${esc(x.sellerName || "—")}</div><div class="ps num">MST ${esc(x.sellerMst)}${x.src === "portal" ? " · từ cổng thuế" : ""}</div></td>
       <td class="num">${esc(x.form + x.serial)} · ${esc(x.no)}</td><td class="r"><b>${fmt(x.total)}</b></td><td>${inChip(x)}</td>
-      <td class="r"><button class="btn sm ${x.status === "new" ? "pri" : ""}" data-act="inOpen" data-id="${esc(x.id)}">${x.status === "new" ? "Xem & duyệt" : "Xem"}</button></td></tr>`).join("")}
+      <td class="r"><a class="btn sm ghost" href="/api/inin/${esc(x.id)}/file?t=pdf" download title="Tải bản PDF của hóa đơn">PDF</a> <button class="btn sm ${x.status === "new" ? "pri" : ""}" data-act="inOpen" data-id="${esc(x.id)}">${x.status === "new" ? "Xem & duyệt" : "Xem"}</button></td></tr>`).join("")}
       </tbody><tfoot><tr><td colspan="3" class="ps">${rows.length} hóa đơn</td><td class="r"><b>${fmt(sum)}</b></td><td colspan="2"></td></tr></tfoot></table></div>`
       : `<div class="empty">Không có hóa đơn ở mục “${esc(IN_ST[F] || "")}”.</div>`}`;
   const drop = $("#main .page");
@@ -84,7 +84,7 @@ function unitForJS(p, invUnit, name) {
 ACT.inOpen = async b => {
   const r = await run(() => api("GET", "/api/inin/" + b.dataset.id)); if (!r) return;
   const inv = r.inv;
-  S.inv = { inv, pay: "cash", sel: inv.lines.map(l => ({ pid: l.pid || "", punit: l.punit || "", ratio: l.ratio || 1, skip: !!l.skip, new: !!l.new, auto: l.auto || "" })) };
+  S.inv = { inv, xml: !!r.xml, pay: "cash", sel: inv.lines.map(l => ({ pid: l.pid || "", punit: l.punit || "", ratio: l.ratio || 1, skip: !!l.skip, new: !!l.new, auto: l.auto || "" })) };
   inRenderDetail();
 };
 function inLineHtml(l, i) {
@@ -113,7 +113,7 @@ function inRenderDetail() {
   const X = S.inv, v = X.inv, ro = v.status !== "new";
   const goods = v.lines.map((l, i) => [l, i]).filter(([l]) => l.kind === 1 || l.kind === 2);
   const other = v.lines.filter(l => l.kind === 3 || l.kind === 4);
-  const html = `<div class="sheet-h"><h2>Hóa đơn ${esc(v.form + v.serial)} số ${esc(v.no)}</h2><button class="x" data-act="close" aria-label="Đóng">×</button></div>
+  const html = `<div class="sheet-h"><h2>Hóa đơn ${esc(v.form + v.serial)} số ${esc(v.no)}</h2><a class="btn sm" href="/api/inin/${esc(v.id)}/file?t=pdf" download>Tải PDF</a>${X.xml ? ` <a class="btn sm" href="/api/inin/${esc(v.id)}/file?t=xml" download title="File XML gốc có chữ ký số, bản có giá trị pháp lý">Tải XML gốc</a>` : ""}<button class="x" data-act="close" aria-label="Đóng">×</button></div>
     <div class="grid2" style="margin-bottom:10px"><div><div class="lbl">Người bán</div><b>${esc(v.sellerName)}</b><div class="ps">MST ${esc(v.sellerMst)} · ${esc(v.sellerAddr || "")}</div></div>
       <div><div class="lbl">Ngày lập · tổng thanh toán</div><b class="num">${vnDate(v.date)} · ${money(v.total)}</b><div class="ps">${esc(v.title || "")}${v.vat ? ` · tiền thuế ${money(v.vat)}` : ""}</div></div></div>
     <details style="margin-bottom:10px"><summary><b>Nội dung hóa đơn gốc</b> <span class="ps">(người mua, từng dòng, thuế, tổng tiền)</span></summary>
@@ -186,7 +186,7 @@ function gdtBar() {
   const errs = (j.errs || []).length ? `<details style="margin-top:6px"><summary class="ps">${j.errs.length} lỗi</summary><ul>${j.errs.map(e => `<li class="ps">${esc(e)}</li>`).join("")}</ul><p class="ps">Chi tiết kỹ thuật ghi trong file TapHoaX.log ở thư mục dữ liệu (Cài đặt → Mở thư mục dữ liệu).</p></details>` : "";
   el.innerHTML = `<div class="banner ${j.running ? "" : j.errs && j.errs.length && !j.added ? "red" : "green"}" style="margin-bottom:12px;display:block">
     <div class="row"><b class="grow">${j.running ? esc(j.phase) : j.expired ? "Phiên đăng nhập cổng thuế đã hết hạn" : "Đã lấy xong hóa đơn từ cổng thuế"}</b><span class="ps num">${vnDate(j.from)} – ${vnDate(j.to)}</span></div>
-    <div class="ps">Tìm thấy ${j.found} hóa đơn · tải chi tiết ${j.done}/${j.todo || 0} · thêm mới ${j.added} · đã có từ trước ${j.dup}${j.fail ? ` · lỗi ${j.fail}` : ""}</div>${errs}</div>`;
+    <div class="ps">Tìm thấy ${j.found} hóa đơn · tải chi tiết ${j.done}/${j.todo || 0} · thêm mới ${j.added} · đã có từ trước ${j.dup}${j.fail ? ` · lỗi ${j.fail}` : ""}${j.files ? ` · đã lưu file PDF/XML ${j.files}` : ""}${j.noXml ? ` (${j.noXml} hóa đơn chưa tải được XML gốc)` : ""}</div>${errs}</div>`;
 }
 function gdtPoll() {
   clearInterval(gdtPollT);
@@ -253,3 +253,5 @@ async function gdtFetch() {
   gdtPoll();
 }
 ACT.gdtFetch = () => gdtFetch();
+
+ACT.inFolder = () => run(() => api("POST", "/api/inin/open-folder"), "Đã mở thư mục HoaDonMuaVao trên máy chính");

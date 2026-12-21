@@ -41,6 +41,8 @@ type GdtJob struct {
 	Started  int64    `json:"started"`
 	Finished int64    `json:"finished"`
 	Expired  bool     `json:"expired"`
+	Files    int      `json:"files"`  // số hóa đơn đã lưu file PDF/XML
+	NoXML    int      `json:"noXml"`  // số hóa đơn không tải được XML gốc
 }
 
 type gdtClient struct {
@@ -301,7 +303,7 @@ func (g *gdtClient) list(prefix string, from, to time.Time) ([]map[string]any, e
 	return out, nil
 }
 
-func (g *gdtClient) detail(prefix string, it map[string]any) (*InInvoice, error) {
+func (g *gdtClient) detail(prefix string, it map[string]any, wantXML bool) (*InInvoice, error) {
 	q := fmt.Sprintf("/%s/invoices/detail?nbmst=%s&khhdon=%s&shdon=%s&khmshdon=%s", prefix,
 		url.QueryEscape(js(it, "nbmst")), url.QueryEscape(js(it, "khhdon")), url.QueryEscape(js(it, "shdon")), url.QueryEscape(js(it, "khmshdon")))
 	b, err := g.do("GET", q, nil, true)
@@ -311,7 +313,17 @@ func (g *gdtClient) detail(prefix string, it map[string]any) (*InInvoice, error)
 			g.logShape(m)
 			inv := invFromPortal(m)
 			if inv.SellerMST == "" { inv = invFromPortal(it) }
-			if len(inv.Lines) > 0 { return inv, inv.check() }
+			if len(inv.Lines) > 0 {
+				// Tải thêm file XML gốc để lưu trữ; không tải được thì vẫn dùng dữ liệu đã có.
+				if wantXML {
+					xq := strings.Replace(q, "/invoices/detail?", "/invoices/export-xml?", 1)
+					xb, xerr := g.do("GET", xq, nil, true)
+					if xerr != nil {
+						if ge, ok := xerr.(*gdtErr); ok && ge.code == 401 { return nil, xerr }
+					} else if l, _ := ParseInvoiceFiles("cong-thue.zip", xb); len(l) > 0 { inv.raw = l[0].raw }
+				}
+				return inv, inv.check()
+			}
 		}
 	} else if ge, ok := err.(*gdtErr); ok && ge.code == 401 {
 		return nil, err
@@ -440,9 +452,11 @@ func (g *gdtClient) run(db *DB, from, to time.Time) {
 	have := map[string]bool{}
 	db.Read(func(s *State) { for _, x := range s.InInvs { have[x.Key] = true } })
 	type item struct {
-		prefix string
-		m      map[string]any
+		prefix    string
+		m         map[string]any
+		filesOnly bool // đã có trong phần mềm, chỉ thiếu file PDF/XML
 	}
+	haveFiles := hdHave(g.dir)
 	var items []item
 	seen := map[string]bool{}
 	fail := func(err error) bool {
@@ -475,8 +489,12 @@ func (g *gdtClient) run(db *DB, from, to time.Time) {
 				k := invKey(js(m, "nbmst"), js(m, "khmshdon"), js(m, "khhdon"), js(m, "shdon"))
 				if seen[k] { continue }
 				seen[k] = true
-				if have[k] { g.upd(func(j *GdtJob) { j.Found++; j.Dup++ }); continue }
-				items = append(items, item{q[0], m})
+				if have[k] {
+					g.upd(func(j *GdtJob) { j.Found++; j.Dup++ })
+					if g.dir != "" && !haveFiles[hdBase(&InInvoice{SellerMST: js(m, "nbmst"), Form: js(m, "khmshdon"), Serial: js(m, "khhdon"), No: js(m, "shdon")})] { items = append(items, item{q[0], m, true}) }
+					continue
+				}
+				items = append(items, item{q[0], m, false})
 				g.upd(func(j *GdtJob) { j.Found++ })
 			}
 		}
@@ -490,19 +508,26 @@ func (g *gdtClient) run(db *DB, from, to time.Time) {
 		batch = nil
 	}
 	for _, it := range items {
-		inv, err := g.detail(it.prefix, it.m)
+		inv, err := g.detail(it.prefix, it.m, true)
 		g.upd(func(j *GdtJob) { j.Done++ })
 		if err != nil {
 			g.upd(func(j *GdtJob) { j.Fail++ })
 			if fail(fmt.Errorf("Hóa đơn %s số %s của %s: %w", js(it.m, "khhdon"), js(it.m, "shdon"), js(it.m, "nbten"), err)) { flush(); return }
 			continue
 		}
+		if g.dir != "" {
+			if inv.raw == nil { g.upd(func(j *GdtJob) { j.NoXML++ }) }
+			if err := hdSave(g.dir, inv, inv.raw); err != nil {
+				say("[cổng thuế] không lưu được file hóa đơn " + hdBase(inv) + ": " + err.Error())
+			} else { g.upd(func(j *GdtJob) { j.Files++ }) }
+		}
+		if it.filesOnly { continue }
 		batch = append(batch, inv)
 		if len(batch) >= 10 { flush() }
 	}
 	flush()
 	g.upd(func(j *GdtJob) {
 		j.Phase = "Xong"
-		say(fmt.Sprintf("[cổng thuế] xong: tìm thấy %d, thêm %d, đã có %d, lỗi %d", j.Found, j.Added, j.Dup, j.Fail))
+		say(fmt.Sprintf("[cổng thuế] xong: tìm thấy %d, thêm %d, đã có %d, lỗi %d, lưu file %d (thiếu XML %d)", j.Found, j.Added, j.Dup, j.Fail, j.Files, j.NoXML))
 	})
 }

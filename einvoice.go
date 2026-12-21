@@ -64,6 +64,7 @@ type InInvoice struct {
 	ReceiptCode string   `json:"receiptCode,omitempty"`
 	At          int64    `json:"at"`
 	Done        int64    `json:"doneAt,omitempty"`
+	raw         []byte   // nội dung file XML gốc (chỉ giữ trong bộ nhớ lúc đọc, để ghi ra file)
 }
 
 // InMap ghi nhớ: tên hàng trên hóa đơn của một NCC ↔ mặt hàng trong tiệm.
@@ -215,6 +216,7 @@ func ParseInvoiceFiles(name string, data []byte) ([]*InInvoice, []string) {
 	}
 	inv, err := ParseEInvoiceXML(data)
 	if err != nil { return nil, []string{name + ": " + err.Error()} }
+	inv.raw = data
 	return []*InInvoice{inv}, nil
 }
 

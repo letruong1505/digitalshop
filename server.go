@@ -15,6 +15,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
@@ -672,7 +673,37 @@ func (s *Server) routes() {
 		inv, err := s.db.RefreshInInvoice(r.PathValue("id"))
 		if err != nil { failErr(w, err); return }
 		ok, a, n := inv.ready()
-		writeJSON(w, map[string]any{"inv": inv, "ready": ok, "ok": a, "n": n})
+		writeJSON(w, map[string]any{"inv": inv, "ready": ok, "ok": a, "n": n, "xml": hdXMLPath(gdt.dir, inv) != ""})
+	}))
+	m.HandleFunc("GET /api/inin/{id}/file", s.auth("tax", func(w http.ResponseWriter, r *http.Request, u *User) {
+		var inv *InInvoice
+		s.db.Read(func(st *State) { if x := st.InInvs[r.PathValue("id")]; x != nil { cp := *x; inv = &cp } })
+		if inv == nil { fail(w, 404, "Không tìm thấy hóa đơn"); return }
+		if r.URL.Query().Get("t") == "xml" {
+			p := hdXMLPath(gdt.dir, inv)
+			if p == "" { fail(w, 404, "Hóa đơn này chưa có file XML gốc. Lấy lại từ cổng thuế hoặc thêm file XML nhà cung cấp gửi."); return }
+			b, err := os.ReadFile(p)
+			if err != nil { fail(w, 404, "Không đọc được file XML"); return }
+			w.Header().Set("Content-Type", "application/xml")
+			w.Header().Set("Content-Disposition", `attachment; filename="`+hdBase(inv)+`.xml"`)
+			w.Write(b)
+			return
+		}
+		pdf, err := os.ReadFile(filepath.Join(hdDirOf(gdt.dir, inv), hdBase(inv)+".pdf"))
+		if err != nil {
+			pdf, err = invoicePDF(inv, hdXMLPath(gdt.dir, inv) != "")
+			if err != nil { fail(w, 500, "Không dựng được file PDF: "+err.Error()); return }
+			hdSave(gdt.dir, inv, nil)
+		}
+		w.Header().Set("Content-Type", "application/pdf")
+		w.Header().Set("Content-Disposition", `attachment; filename="`+hdBase(inv)+`.pdf"`)
+		w.Write(pdf)
+	}))
+	m.HandleFunc("POST /api/inin/open-folder", s.auth("tax", func(w http.ResponseWriter, r *http.Request, u *User) {
+		d := filepath.Join(s.db.dir, hdFolder)
+		os.MkdirAll(d, 0o755)
+		openFolder(d)
+		writeJSON(w, map[string]bool{"ok": true})
 	}))
 	m.HandleFunc("POST /api/inin/upload", s.auth("tax", func(w http.ResponseWriter, r *http.Request, u *User) {
 		r.Body = http.MaxBytesReader(w, r.Body, 100<<20)
@@ -688,6 +719,7 @@ func (s *Server) routes() {
 			all = append(all, l...)
 			errs = append(errs, e...)
 		}
+		for _, inv := range all { if err := hdSave(gdt.dir, inv, inv.raw); err != nil { say("[hóa đơn] không lưu được file " + hdBase(inv) + ": " + err.Error()) } }
 		res := s.db.AddInInvoices(all, "xml")
 		res.Errs = append(errs, res.Errs...)
 		writeJSON(w, res)
