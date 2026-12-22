@@ -146,7 +146,7 @@ VIEWS.products = function () {
   const show = items.slice(0, 400);
   $("#main").innerHTML = `<div class="page">
     <div class="head"><h1>Hàng hóa</h1>${impBtn("products")}
-      ${can("import") ? `<button class="btn sm" data-act="impGo" data-k="prices">Thiết lập giá</button>` : ""}
+      ${can("stock") ? `<button class="btn sm" data-act="go" data-v="pricing">Thiết lập giá</button>` : ""}
       <a class="btn sm" href="/api/export/products" download>Xuất Excel</a><a class="btn sm" href="/api/export/prices" download>Xuất bảng giá</a>
       ${exp && can("stock") ? `<button class="btn sm danger" data-act="dispose" data-confirm="Bấm lần nữa: hủy toàn bộ lô hết hạn">Xuất hủy hàng hết hạn (${exp})</button>` : ""}
       ${can("stock") ? `<button class="btn sm" data-act="imgBulk">Nhập ảnh hàng loạt</button>` : ""}${can("stock") ? `<button class="btn sm" data-act="newCombo">+ Combo</button><button class="btn sm pri" data-act="newProduct">+ Mặt hàng</button>` : ""}</div>

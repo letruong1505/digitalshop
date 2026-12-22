@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -95,4 +96,39 @@ func TestPriceSheetDetect(t *testing.T) {
 	for _, c := range cases {
 		if got := isPriceSheet(c.row); got != c.want { t.Errorf("%v => %v", c.row, got) }
 	}
+}
+
+// File kiểu PriceBook: cột "Mã hàng hóa" chứa mã vạch, có cột "Giá bán ĐVT Lớn", không có giá vốn.
+func TestPriceBookLayout(t *testing.T) {
+	db, err := OpenDB(t.TempDir())
+	if err != nil { t.Fatal(err) }
+	u := &User{ID: "u1", Name: "Chủ", Role: "owner"}
+	a, _ := db.SaveProduct(ProductReq{Product: Product{Name: "bút chì hp", Unit: "cái", Code: "SP000001", Barcode: "8935001820567", Price: 3000, Units: []UnitConv{{Name: "hộp", Ratio: 10, Price: 30000}}}}, u)
+	b, _ := db.SaveProduct(ProductReq{Product: Product{Name: "sap thom", Unit: "cái", Code: "SP000002", Barcode: "8850273236109", Price: 45000}}, u)
+	c, _ := db.SaveProduct(ProductReq{Product: Product{Name: "but drm", Unit: "cái", Code: "SP000003", Barcode: "8935001853664", Price: 5000, Units: []UnitConv{{Name: "hộp", Ratio: 20, Price: 95000}}}}, u)
+	cols := []XCol{{"Mã hàng hóa", 14, false}, {"Tên hàng hóa", 30, false}, {"Giá bán", 10, true}, {"Giá bán ĐVT Lớn", 10, true}}
+	rows := [][]any{{"8935001820567", "bút chì hp", 4000.0, 35000.0}, {"8850273236109", "sap thom", 50000.0, 50000.0}, {"8935001853664", "but drm", 5000.0, 90.0}, {"KHONGCO", "lạ", 1000.0, 1000.0}}
+	_, plan, res := priceImp(t, db, u, "PriceBook.xlsx", cols, rows, "auto", "both")
+	t.Logf("counts=%v notes=%v res=%+v", plan.Counts, plan.Notes, res)
+	db.Read(func(s *State) {
+		if p := s.Products[a.ID]; p.Price != 4000 || p.Units[0].Price != 35000 { t.Fatalf("bút chì: %+v", p) }
+		if p := s.Products[b.ID]; p.Price != 50000 { t.Fatalf("sáp: %+v", p) }
+		if p := s.Products[c.ID]; p.Units[0].Price != 95000 { t.Fatalf("giá thùng sai (90) không được ghi: %+v", p) }
+	})
+	if plan.Counts["bad"] != 1 || plan.Counts["notfound"] != 1 { t.Fatalf("counts %v", plan.Counts) }
+	hasCostNote := false
+	for _, n := range plan.Notes { if strings.Contains(n, "không có cột giá vốn") { hasCostNote = true } }
+	if !hasCostNote { t.Fatal("thiếu ghi chú không có cột giá vốn") }
+
+	// sửa tay ở trang Thiết lập giá
+	cost, price := 3200.0, 4200.0
+	n, err := db.SavePrices([]PriceEdit{{ID: a.ID, Cost: &cost, Price: &price, Units: map[string]float64{"hộp": 40000}}}, u)
+	if err != nil || n != 1 { t.Fatalf("save %v %v", n, err) }
+	cash := &User{ID: "u2", Name: "Kho", Role: "cashier"}
+	cost2 := 1.0
+	db.SavePrices([]PriceEdit{{ID: a.ID, Cost: &cost2}}, cash)
+	db.Read(func(s *State) {
+		p := s.Products[a.ID]
+		if p.Cost != 3200 || p.Price != 4200 || p.Units[0].Price != 40000 { t.Fatalf("after save: %+v", p) }
+	})
 }

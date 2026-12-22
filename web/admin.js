@@ -741,11 +741,11 @@ async function impPlanLoad() {
 function impPlanHtml() {
   const L = S.imp.plan; if (!L) return `<div class="section muted">Đang so giá trong file với giá hiện tại…</div>`;
   const c = L.counts || {}, money0 = v => v ? money(v) : "—";
-  const st = { change: ["blue", "Đổi giá"], same: ["mute", "Giữ nguyên"], notfound: ["red", "Không khớp"], ambiguous: ["red", "Trùng tên"], dup: ["amber", "Dòng trùng"], empty: ["mute", "Ô giá trống"] };
+  const st = { change: ["blue", "Đổi giá"], same: ["mute", "Giữ nguyên"], notfound: ["red", "Không khớp"], ambiguous: ["red", "Trùng tên"], dup: ["amber", "Dòng trùng"], empty: ["mute", "Ô giá trống"], bad: ["amber", "Bỏ qua"] };
   const cell = (has, o, n) => has ? `<span class="ps" style="text-decoration:line-through">${money0(o)}</span> → <b>${money0(n)}</b>` : `<span class="ps">${money0(n)}</span>`;
   const showP = L.what !== "cost", showC = L.what !== "price" && L.canCost;
   return `<div class="section"><h3>So với giá hiện tại</h3>
-    <div class="row" style="gap:8px;margin-bottom:8px">${[["change", "đổi giá"], ["same", "giữ nguyên"], ["notfound", "không khớp hàng nào"], ["ambiguous", "trùng tên"], ["dup", "dòng trùng"], ["empty", "ô giá trống"]].filter(([k]) => c[k]).map(([k, t]) => `<span class="pill ${st[k][0]}">${fmt(c[k])} ${t}</span>`).join("")}${c.warn ? `<span class="pill amber">${fmt(c.warn)} cần xem lại</span>` : ""}</div>
+    <div class="row" style="gap:8px;margin-bottom:8px">${[["change", "đổi giá"], ["same", "giữ nguyên"], ["notfound", "không khớp hàng nào"], ["ambiguous", "trùng tên"], ["dup", "dòng trùng"], ["bad", "giá ĐVT lớn sai"], ["empty", "ô giá trống"]].filter(([k]) => c[k]).map(([k, t]) => `<span class="pill ${st[k][0]}">${fmt(c[k])} ${t}</span>`).join("")}${c.warn ? `<span class="pill amber">${fmt(c.warn)} cần xem lại</span>` : ""}</div>
     ${(L.notes || []).map(n => `<div class="banner" style="margin-bottom:8px">${esc(n)}</div>`).join("")}
     ${L.rows && L.rows.length ? `<div class="tbl"><table><thead><tr><th>Dòng</th><th>Trong file</th><th>Mặt hàng khớp</th><th>ĐVT</th>${showC ? "<th class=\"r\">Giá nhập</th>" : ""}${showP ? "<th class=\"r\">Giá bán</th>" : ""}<th></th></tr></thead><tbody>${L.rows.slice(0, 300).map(r => `<tr>
       <td class="ps num">${r.row}</td><td>${esc(r.code)} ${esc(r.name)}</td>
@@ -1355,3 +1355,96 @@ ACT.campSave = async () => {
   if (await campPost(all, "Đã lưu chiến dịch")) closeSheet();
 };
 ACT.campDel = async () => { const all = (S.settings.campaigns || []).filter((_, k) => k !== S.campI); if (await campPost(all, "Đã xóa chiến dịch")) closeSheet(); };
+
+/* ================= THIẾT LẬP GIÁ (gõ giá vốn, giá bán ngay trong bảng) ================= */
+S.pr = { q: "", f: "all", g: "", ed: {} };
+const prVal = (p, k) => { const e = S.pr.ed[p.id] || {}; if (k === "cost" || k === "price") return e[k] ?? p[k] ?? 0; const n = k.slice(2), u = (p.units || []).find(x => x.name === n); return (e.units || {})[n] ?? (u ? u.price : 0); };
+const prEdits = () => Object.keys(S.pr.ed).length;
+function prItems() {
+  const own = seeCost(), q = S.pr.q, f = S.pr.f;
+  return [...S.products.values()].filter(p => !p.isCombo && (!S.pr.g || p.group === S.pr.g) && prodMatch(p, q) && (
+    f === "all" || (f === "nocost" && own && !(p.cost > 0)) || (f === "noprice" && !(p.price > 0)) || (f === "loss" && own && p.cost > 0 && p.price > 0 && p.price < p.cost) || (f === "edited" && S.pr.ed[p.id])
+  )).sort((a, b) => a.name.localeCompare(b.name, "vi"));
+}
+VIEWS.pricing = function () {
+  const own = seeCost(), all = [...S.products.values()].filter(p => !p.isCombo);
+  const noCost = all.filter(p => !(p.cost > 0)).length, noPrice = all.filter(p => !(p.price > 0)).length, loss = all.filter(p => p.cost > 0 && p.price > 0 && p.price < p.cost).length;
+  const gs = [...new Set(all.map(p => p.group).filter(Boolean))].sort((a, b) => a.localeCompare(b, "vi"));
+  const stat = (k, t, v, cls = "") => `<button class="stat" data-act="prF" data-v="${k}" ${S.pr.f === k ? 'style="outline:2px solid var(--green)"' : ""}><div class="k">${t}</div><div class="v ${cls}">${fmt(v)}</div></button>`;
+  $("#main").innerHTML = `<div class="page"><div class="head"><h1>Thiết lập giá</h1>
+      <button class="btn sm ghost" data-act="go" data-v="products">← Hàng hóa</button>
+      ${can("import") ? `<button class="btn sm" data-act="impGo" data-k="prices">${icon("import")} Nhập bảng giá từ file</button>` : ""}
+      <a class="btn sm" href="/api/export/prices" download>Xuất bảng giá</a></div>
+    <div class="stats">${stat("all", "Mặt hàng", all.length)}${own ? stat("nocost", "Chưa có giá vốn", noCost, noCost ? "warn" : "") : ""}${stat("noprice", "Chưa có giá bán", noPrice, noPrice ? "warn" : "")}${own ? stat("loss", "Bán thấp hơn giá vốn", loss, loss ? "bad" : "") : ""}</div>
+    <div class="row" style="margin:12px 0 8px"><div class="search grow" style="min-width:220px">${icon("search")}<input id="prQ" class="in" type="search" autocomplete="off" placeholder="Tìm tên, mã hàng, mã vạch" value="${esc(S.pr.q)}"></div>
+      <select id="prF" class="in" style="width:auto">${[["all", "Tất cả"], ...(own ? [["nocost", "Chưa có giá vốn"]] : []), ["noprice", "Chưa có giá bán"], ...(own ? [["loss", "Bán thấp hơn giá vốn"]] : []), ["edited", "Đang sửa, chưa lưu"]].map(([k, t]) => `<option value="${k}" ${k === S.pr.f ? "selected" : ""}>${t}</option>`).join("")}</select>
+      <select id="prG" class="in" style="width:auto"><option value="">Tất cả nhóm</option>${gs.map(g => `<option ${g === S.pr.g ? "selected" : ""}>${esc(g)}</option>`).join("")}</select></div>
+    ${own ? `<div class="row ps" style="margin-bottom:8px;gap:6px">Điền nhanh giá vốn cho hàng chưa có giá vốn = giá bán trừ <input id="prPct" class="in sm num" style="width:60px" inputmode="decimal" value="${esc(S.pr.pct || "20")}">% <button class="btn sm" data-act="prFill">Điền ước tính</button> <span>(chỉ điền vào bảng, anh xem lại rồi mới bấm Lưu)</span></div>` : ""}
+    <div class="ps" style="margin-bottom:6px">Gõ giá rồi bấm Enter để xuống dòng dưới. Ô đã sửa có nền vàng, bấm <b>Lưu</b> để ghi.</div>
+    <div id="prBody">${prTable()}</div>
+    <div id="prBar">${prBar()}</div></div>`;
+};
+function prTable() {
+  const own = seeCost(), items = prItems(), show = items.slice(0, 300);
+  if (!items.length) return `<div class="empty">Không có mặt hàng nào khớp bộ lọc.</div>`;
+  const inp = (p, k, v) => { const ch = (k === "cost" || k === "price") ? (S.pr.ed[p.id] || {})[k] !== undefined : ((S.pr.ed[p.id] || {}).units || {})[k.slice(2)] !== undefined; return `<input class="in sm num" style="width:110px;text-align:right${ch ? ";background:var(--amber-soft)" : ""}" inputmode="numeric" data-in="prV" data-id="${esc(p.id)}" data-k="${esc(k)}" value="${v ? fmt(v) : ""}" placeholder="0">`; };
+  const mg = p => { const c = prVal(p, "cost"), pr = prVal(p, "price"); return own && c > 0 && pr > 0 ? `<span style="${pr < c ? "color:var(--red);font-weight:700" : ""}">${(((pr - c) / pr) * 100).toFixed(1)}%</span>` : '<span class="ps">—</span>'; };
+  return `<div class="tbl"><table><thead><tr><th>Mặt hàng</th><th>ĐVT</th>${own ? '<th class="r">Giá vốn</th>' : ""}<th class="r">Giá bán</th>${own ? '<th class="r">Lãi</th>' : ""}</tr></thead><tbody>${show.map(p => `<tr>
+      <td><div class="pn">${esc(p.name)}</div><div class="ps">${esc([p.code, p.barcode].filter(Boolean).join(" · "))}</div></td><td>${esc(p.unit)}</td>
+      ${own ? `<td class="r">${inp(p, "cost", prVal(p, "cost"))}</td>` : ""}<td class="r">${inp(p, "price", prVal(p, "price"))}</td>${own ? `<td class="r" id="prM-${esc(p.id)}">${mg(p)}</td>` : ""}</tr>` +
+    (p.units || []).map(u => `<tr><td class="ps" style="padding-left:28px">↳ ${esc(u.name)} = ${fmt(u.ratio)} ${esc(p.unit)}</td><td>${esc(u.name)}</td>${own ? `<td class="r ps">${fmt(prVal(p, "cost") * u.ratio)}</td>` : ""}<td class="r">${inp(p, "u:" + u.name, prVal(p, "u:" + u.name))}</td>${own ? "<td></td>" : ""}</tr>`).join("")).join("")}</tbody></table></div>
+    ${items.length > show.length ? `<div class="ps" style="margin-top:6px">Đang hiện 300 trong ${fmt(items.length)} mặt hàng. Gõ tìm hoặc chọn bộ lọc để thu hẹp.</div>` : ""}`;
+}
+function prBar() {
+  const n = prEdits();
+  return n ? `<div class="banner" style="position:sticky;bottom:0;margin-top:10px;z-index:5"><span class="grow">Đang sửa giá <b>${fmt(n)}</b> mặt hàng, chưa lưu.</span><button class="btn sm ghost" data-act="prUndo">Bỏ thay đổi</button><button class="btn sm pri" data-act="prSave">Lưu ${fmt(n)} mặt hàng</button></div>` : "";
+}
+ON_INPUT.prQ = el => { S.pr.q = el.value; $("#prBody").innerHTML = prTable(); };
+ON_CHANGE.prF = el => { S.pr.f = el.value; VIEWS.pricing(); };
+ON_CHANGE.prG = el => { S.pr.g = el.value; VIEWS.pricing(); };
+ACT.prF = b => { S.pr.f = b.dataset.v; VIEWS.pricing(); };
+ON_INPUT.prPct = el => { S.pr.pct = el.value; };
+ON_INPUT.prV = el => {
+  const p = S.products.get(el.dataset.id); if (!p) return;
+  const k = el.dataset.k, v = parseMoney(el.value) || 0;
+  const e = S.pr.ed[p.id] = S.pr.ed[p.id] || {};
+  if (k === "cost" || k === "price") { if (v === (p[k] || 0)) delete e[k]; else e[k] = v; }
+  else { const n = k.slice(2), u = (p.units || []).find(x => x.name === n); e.units = e.units || {}; if (u && v === u.price) delete e.units[n]; else e.units[n] = v; if (!Object.keys(e.units).length) delete e.units; }
+  if (!Object.keys(e).length) delete S.pr.ed[p.id];
+  const ch = k === "cost" || k === "price" ? e[k] !== undefined : (e.units || {})[k.slice(2)] !== undefined;
+  el.style.background = ch ? "var(--amber-soft)" : "";
+  const m = document.getElementById("prM-" + p.id); if (m && seeCost()) { const c = prVal(p, "cost"), pr = prVal(p, "price"); m.innerHTML = c > 0 && pr > 0 ? `<span style="${pr < c ? "color:var(--red);font-weight:700" : ""}">${(((pr - c) / pr) * 100).toFixed(1)}%</span>` : '<span class="ps">—</span>'; }
+  $("#prBar").innerHTML = prBar();
+};
+// Enter: xuống ô cùng cột ở dòng dưới; Shift+Enter: lên dòng trên
+document.addEventListener("keydown", e => {
+  const el = e.target; if (e.key !== "Enter" || !el.dataset || el.dataset.in !== "prV") return;
+  e.preventDefault();
+  const col = k => k === "cost" ? "cost" : "price"; // giá ĐVT lớn nằm cùng cột giá bán
+  const list = [...document.querySelectorAll('#prBody input[data-in="prV"]')].filter(x => col(x.dataset.k) === col(el.dataset.k));
+  const i = list.indexOf(el), nx = list[i + (e.shiftKey ? -1 : 1)];
+  if (nx) { nx.focus(); nx.select(); }
+});
+document.addEventListener("focusin", e => { const el = e.target; if (el.dataset && el.dataset.in === "prV") setTimeout(() => el.select(), 0); });
+ACT.prFill = () => {
+  const pct = parseFloat(String(S.pr.pct || "20").replace(",", ".")) || 0;
+  if (pct <= 0 || pct >= 100) { toast("Nhập % từ 1 đến 99", true); return; }
+  let n = 0;
+  for (const p of S.products.values()) {
+    if (p.isCombo || p.cost > 0 || (S.pr.ed[p.id] || {}).cost !== undefined) continue;
+    const pr = prVal(p, "price"); if (!(pr > 0)) continue;
+    (S.pr.ed[p.id] = S.pr.ed[p.id] || {}).cost = Math.round(pr * (1 - pct / 100));
+    n++;
+  }
+  VIEWS.pricing();
+  toast(n ? `Đã điền ước tính giá vốn cho ${fmt(n)} mặt hàng. Xem lại rồi bấm Lưu.` : "Không có mặt hàng nào cần điền");
+};
+ACT.prUndo = () => { S.pr.ed = {}; VIEWS.pricing(); };
+ACT.prSave = async b => {
+  const items = Object.entries(S.pr.ed).map(([id, e]) => Object.assign({ id }, e));
+  if (!items.length) return;
+  b.disabled = true;
+  const r = await run(() => api("POST", "/api/prices", { items }, { timeout: 120000 }));
+  b.disabled = false;
+  if (r) { S.pr.ed = {}; toast(`Đã lưu giá ${fmt(r.saved)} mặt hàng`); await refresh(true); }
+};

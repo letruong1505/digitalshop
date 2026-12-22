@@ -45,6 +45,7 @@ var importKinds = map[string][]Field{
 		{Key: "baseCode", Label: "Mã ĐVT cơ bản", Syn: []string{"Mã ĐVT Cơ bản", "Mã đơn vị cơ bản", "Mã hàng cơ bản"}},
 		{Key: "cost", Label: "Giá nhập (giá vốn)", Syn: []string{"Giá nhập", "Giá vốn", "Giá mua", "Giá nhập cuối", "Đơn giá mua gần nhất", "Đơn giá mua cố định", "Đơn giá mua", "Giá vốn trung bình"}},
 		{Key: "price", Label: "Giá bán", Syn: []string{"Giá bán", "Giá bán lẻ", "Đơn giá bán", "Đơn giá bán 1", "Đơn giá bán cố định", "Giá niêm yết", "Bảng giá chung", "Giá chung", "Giá lẻ", "Đơn giá", "Giá"}},
+		{Key: "bigPrice", Label: "Giá bán ĐVT lớn", Syn: []string{"Giá bán ĐVT lớn", "Giá bán đơn vị lớn", "Giá ĐVT lớn", "Giá đơn vị lớn", "Giá thùng", "Giá sỉ"}},
 	},
 	"customers": {
 		{Key: "code", Label: "Mã khách hàng", Syn: []string{"Mã khách hàng", "Mã KH", "Mã đối tượng", "Mã"}},

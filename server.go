@@ -380,6 +380,13 @@ func (s *Server) routes() {
 		if err != nil { failErr(w, err); return }
 		writeJSON(w, p)
 	}))
+	m.HandleFunc("POST /api/prices", s.auth("stock", func(w http.ResponseWriter, r *http.Request, u *User) {
+		var req struct{ Items []PriceEdit `json:"items"` }
+		if err := readJSON(r, &req); err != nil { failErr(w, err); return }
+		n, err := s.db.SavePrices(req.Items, u)
+		if err != nil { failErr(w, err); return }
+		writeJSON(w, map[string]int{"saved": n})
+	}))
 	m.HandleFunc("DELETE /api/products/{id}", s.auth("manage", func(w http.ResponseWriter, r *http.Request, u *User) {
 		if err := s.db.DeleteProduct(r.PathValue("id")); err != nil { failErr(w, err); return }
 		writeJSON(w, map[string]bool{"ok": true})
