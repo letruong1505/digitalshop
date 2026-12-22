@@ -181,6 +181,8 @@ func listen() (net.Listener, int, bool) {
 func openBrowser(url string) {
 	switch runtime.GOOS {
 	case "windows":
+		// Đã có cửa sổ bán hàng thì đưa nó lên trước, không mở thêm cửa sổ mới.
+		if focusExisting() { return }
 		// Mở dạng cửa sổ ứng dụng (không thanh địa chỉ) bằng Edge hoặc Chrome nếu có.
 		cands := []string{
 			os.Getenv("ProgramFiles(x86)") + `\Microsoft\Edge\Application\msedge.exe`,
