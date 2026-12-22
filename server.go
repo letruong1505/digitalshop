@@ -127,6 +127,28 @@ func (s *Server) auth(perm string, h handler) http.HandlerFunc {
 	}
 }
 
+// recheckPin: thao tác nguy hiểm (khôi phục dữ liệu) phải nhập lại mã PIN của chính tài khoản đang đăng nhập, để nhân viên
+// dùng máy chủ đang mở sẵn tài khoản chủ không khôi phục nhầm. Sai PIN tính chung giới hạn 5 lần/phút với màn đăng nhập.
+// Trả 0 nếu đúng, ngược lại trả mã lỗi HTTP và câu báo.
+func (s *Server) recheckPin(r *http.Request, u *User, pin string) (int, string) {
+	ip := clientIP(r)
+	s.sessMu.Lock()
+	recent := []time.Time{}
+	for _, t := range s.fails[ip] { if time.Since(t) < time.Minute { recent = append(recent, t) } }
+	s.fails[ip] = recent
+	s.sessMu.Unlock()
+	if len(recent) >= 5 { return 429, "Nhập sai quá nhiều lần. Đợi 1 phút rồi thử lại" }
+	pin = strings.TrimSpace(pin)
+	if pin == "" { return 400, "Nhập lại mã PIN của bạn để khôi phục dữ liệu" }
+	ok := false
+	s.db.Read(func(st *State) { if x := st.Users[u.ID]; x != nil && hashPin(x.Salt, pin) == x.Hash { ok = true } })
+	if !ok {
+		s.sessMu.Lock(); s.fails[ip] = append(s.fails[ip], time.Now()); s.sessMu.Unlock()
+		return 400, "Mã PIN không đúng, chưa khôi phục dữ liệu"
+	}
+	return 0, ""
+}
+
 func (s *Server) login(w http.ResponseWriter, uid string) string {
 	tok := randHex(24)
 	s.sessMu.Lock()
@@ -900,7 +922,7 @@ func (s *Server) routes() {
 		from, to := dates(r)
 		owner := u.can("cost")
 		s.db.Read(func(st *State) { if st.Settings.StaffSeeCost { owner = true } })
-		writeJSON(w, s.db.Report(from, to, owner))
+		writeJSON(w, s.db.ReportGroup(from, to, strings.TrimSpace(r.URL.Query().Get("group")), owner))
 	}))
 	m.HandleFunc("GET /api/pnl", s.auth("report", func(w http.ResponseWriter, r *http.Request, u *User) {
 		ok := u.can("cost")
@@ -936,6 +958,7 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /api/import/preview", s.auth("import", func(w http.ResponseWriter, r *http.Request, u *User) {
 		r.Body = http.MaxBytesReader(w, r.Body, 60<<20)
 		if err := r.ParseMultipartForm(60 << 20); err != nil { fail(w, 400, "File quá lớn hoặc bị lỗi khi gửi"); return }
+		if code, msg := s.recheckPin(r, u, r.FormValue("pin")); code != 0 { fail(w, code, msg); return }
 		f, hdr, err := r.FormFile("file")
 		if err != nil { fail(w, 400, "Chưa chọn file"); return }
 		defer f.Close()
@@ -1100,8 +1123,9 @@ func (s *Server) routes() {
 		writeJSON(w, map[string]string{"name": n})
 	}))
 	m.HandleFunc("POST /api/backups/restore", s.auth("admin", func(w http.ResponseWriter, r *http.Request, u *User) {
-		var req struct{ Name string }
+		var req struct{ Name, Pin string }
 		readJSON(r, &req)
+		if code, msg := s.recheckPin(r, u, req.Pin); code != 0 { fail(w, code, msg); return }
 		if err := s.db.Restore(req.Name); err != nil { failErr(w, err); return }
 		writeJSON(w, map[string]bool{"ok": true})
 	}))
@@ -1116,6 +1140,7 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /api/backups/upload", s.auth("admin", func(w http.ResponseWriter, r *http.Request, u *User) {
 		r.Body = http.MaxBytesReader(w, r.Body, 200<<20)
 		if err := r.ParseMultipartForm(200 << 20); err != nil { fail(w, 400, "File quá lớn"); return }
+		if code, msg := s.recheckPin(r, u, r.FormValue("pin")); code != 0 { fail(w, code, msg); return }
 		f, hdr, err := r.FormFile("file")
 		if err != nil { fail(w, 400, "Chưa chọn file"); return }
 		defer f.Close()
@@ -1254,6 +1279,8 @@ func dates(r *http.Request) (string, string) {
 
 func exportXLSX(st *State, what string, r *http.Request, owner bool) ([]byte, string) {
 	stamp := time.Now().Format("2006-01-02")
+	grp := "" // lọc theo nhóm hàng (hàng hóa, bảng giá); rỗng = tất cả
+	if r != nil { grp = strings.TrimSpace(r.URL.Query().Get("group")) }
 	switch what {
 	case "products", "template":
 		cols := []XCol{{"Mã hàng", 14, false}, {"Tên hàng", 38, false}, {"Nhóm hàng", 18, false}, {"ĐVT", 8, false}, {"Mã vạch", 16, false}, {"Giá bán", 12, true}, {"Giá vốn", 12, true}, {"Tồn kho", 10, true}, {"Tồn nhỏ nhất", 12, true}, {"Vị trí", 12, false}, {"HSD gần nhất", 13, false}, {"Giá trị tồn", 14, true}, {"Đơn vị lớn", 12, false}, {"Quy đổi", 9, true}, {"Giá đơn vị lớn", 14, true}}
@@ -1265,7 +1292,7 @@ func exportXLSX(st *State, what string, r *http.Request, owner bool) ([]byte, st
 		ps := values(st.Products)
 		sort.Slice(ps, func(i, j int) bool { return ps[i].Name < ps[j].Name })
 		for _, p := range ps {
-			if p.IsCombo { continue }
+			if p.IsCombo || (grp != "" && p.Group != grp) { continue }
 			exp := ""
 			for _, l := range p.Lots { if exp == "" || l.Exp < exp { exp = l.Exp } }
 			cost := any(p.Cost)
@@ -1283,7 +1310,7 @@ func exportXLSX(st *State, what string, r *http.Request, owner bool) ([]byte, st
 		sort.Slice(ps, func(i, j int) bool { return ps[i].Name < ps[j].Name })
 		rows := [][]any{}
 		for _, p := range ps {
-			if p.IsCombo { continue }
+			if p.IsCombo || (grp != "" && p.Group != grp) { continue }
 			var cost any = p.Cost
 			if !owner { cost = nil }
 			rows = append(rows, []any{p.Code, p.Name, p.Unit, p.Barcode, cost, p.Price})

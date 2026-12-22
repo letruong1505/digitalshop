@@ -219,6 +219,20 @@ function openSheet(html, opts = {}) {
 }
 function closeSheet() { $("#sheet").hidden = true; $("#sheetCard").innerHTML = ""; const f = sheetClose; sheetClose = null; if (f) f(); }
 const sheetOpen = () => !$("#sheet").hidden;
+// askPin: hỏi lại mã PIN của người đang đăng nhập trước thao tác nguy hiểm. Trả về mã đã nhập, hoặc null nếu bấm Hủy.
+function askPin(title, note) {
+  return new Promise(res => {
+    let done = false;
+    const fin = v => { if (done) return; done = true; res(v); };
+    openSheet(`<div class="sheet-h"><h2>${esc(title)}</h2><button class="x" data-act="close" aria-label="Đóng">×</button></div>
+      <div class="stack"><p class="ps" style="margin:0">${note}</p>
+        <div class="field"><label for="apPin">Mã PIN của ${esc((S.me && S.me.name) || "bạn")}</label><input id="apPin" class="in num" type="password" inputmode="numeric" autocomplete="off" maxlength="8" style="text-align:center;font-size:20px;letter-spacing:.3em"></div>
+        <div class="row"><span class="grow"></span><button type="button" class="btn" data-act="close">Hủy</button><button type="button" class="btn danger" id="apOk">Xác nhận khôi phục</button></div></div>`, { focus: "#apPin", onClose: () => fin(null) });
+    const ok = () => { const v = $("#apPin").value.trim(); if (!v) return toast("Nhập mã PIN", true); fin(v); closeSheet(); };
+    $("#apOk").addEventListener("click", ok);
+    $("#apPin").addEventListener("keydown", e => { if (e.key === "Enter") ok(); });
+  });
+}
 $("#sheet").addEventListener("mousedown", e => { if (e.target.id === "sheet") closeSheet(); });
 
 function copyText(text, ok) {

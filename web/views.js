@@ -138,6 +138,9 @@ VIEWS.products = function () {
   const F = S.pFilter;
   const stat = (k, t, v, cls) => `<button class="stat ${cls || ""}" data-act="pFilter" data-v="${k}" aria-pressed="${F === k}"><div class="k">${t}</div><div class="v">${v}</div></button>`;
   const gs = groups();
+  if (S.pGroup && !gs.includes(S.pGroup)) S.pGroup = "";
+  const gq = S.pGroup ? "?group=" + encodeURIComponent(S.pGroup) : "";
+  const gN = {}; for (const p of all) if (p.group && !p.isCombo && !p.hidden) gN[p.group] = (gN[p.group] || 0) + 1;
   let items = all.filter(p => (!S.pGroup || p.group === S.pGroup) && prodMatch(p, S.pQ) && (
     F === "all" ? !p.hidden : F === "low" ? !p.isCombo && !p.hidden && p.stock > 0 && p.stock <= (p.min || 0) : F === "out" ? !p.isCombo && !p.hidden && p.stock <= 0 :
     F === "near" ? !p.hidden && expInfo(p).level && !expInfo(p).expired : F === "exp" ? expInfo(p).expired > 0 : F === "combo" ? p.isCombo : F === "hidden" ? p.hidden : true));
@@ -147,14 +150,14 @@ VIEWS.products = function () {
   $("#main").innerHTML = `<div class="page">
     <div class="head"><h1>Hàng hóa</h1>${impBtn("products")}
       ${can("stock") ? `<button class="btn sm" data-act="go" data-v="pricing">Thiết lập giá</button>` : ""}
-      <a class="btn sm" href="/api/export/products" download>Xuất Excel</a><a class="btn sm" href="/api/export/prices" download>Xuất bảng giá</a>
+      <a class="btn sm" href="/api/export/products${gq}" download>Xuất Excel${S.pGroup ? " (nhóm này)" : ""}</a><a class="btn sm" href="/api/export/prices${gq}" download>Xuất bảng giá${S.pGroup ? " (nhóm này)" : ""}</a>
       ${exp && can("stock") ? `<button class="btn sm danger" data-act="dispose" data-confirm="Bấm lần nữa: hủy toàn bộ lô hết hạn">Xuất hủy hàng hết hạn (${exp})</button>` : ""}
       ${can("stock") ? `<button class="btn sm" data-act="imgBulk">Nhập ảnh hàng loạt</button>` : ""}${can("stock") ? `<button class="btn sm" data-act="newCombo">+ Combo</button><button class="btn sm pri" data-act="newProduct">+ Mặt hàng</button>` : ""}</div>
     <div class="stats">${stat("all", "Mặt hàng đang bán", fmt(all.length - combos - hidden))}
       ${owner ? `<div class="stat"><div class="k">Giá trị tồn (giá vốn)</div><div class="v">${money(val)}</div></div>` : ""}
       ${stat("low", "Sắp hết", low, "warn")}${stat("out", "Hết hàng", out, "bad")}${stat("near", `Cận date (≤${S.settings.expWarn || 30} ngày)`, near, "warn")}${stat("exp", "Có lô hết hạn", exp, "bad")}${stat("combo", "Combo", combos)}${hidden ? stat("hidden", "Ngừng bán", hidden) : ""}</div>
     <div class="row" style="margin:12px 0 8px"><div class="search grow" style="min-width:220px">${icon("search")}<input id="pQ" class="in" type="search" autocomplete="off" placeholder="Tìm tên, mã hàng, mã vạch, vị trí" value="${esc(S.pQ)}"></div>
-      <select id="pGroup" class="in" style="width:auto"><option value="">Tất cả nhóm</option>${gs.map(g => `<option ${g === S.pGroup ? "selected" : ""}>${esc(g)}</option>`).join("")}</select></div>
+      <select id="pGroup" class="in" style="width:auto" aria-label="Lọc theo nhóm hàng"><option value="">Tất cả nhóm hàng</option>${gs.map(g => `<option value="${esc(g)}" ${g === S.pGroup ? "selected" : ""}>${esc(g)} (${gN[g] || 0})</option>`).join("")}</select></div>
     ${!all.length ? `<div class="empty"><b>Kho đang trống</b>Lấy danh mục hàng từ file Excel xuất ra từ KiotViet / MISA, hoặc thêm từng mặt hàng.<div class="row" style="justify-content:center;margin-top:12px">${impBtn("products", "pri")}</div></div>` : !items.length ? `<div class="empty">Không có mặt hàng nào khớp bộ lọc.</div>` :
     `<div class="tbl"><table><thead><tr><th>Mặt hàng</th><th>Nhóm</th><th class="r">Tồn kho</th>${owner ? '<th class="r">Giá vốn</th>' : ""}<th class="r">Giá bán</th><th>Hạn dùng gần nhất</th><th>Tình trạng</th></tr></thead><tbody>${show.map(p => {
       const st = prodStatus(p), e = expInfo(p);

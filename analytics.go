@@ -37,10 +37,14 @@ func inRange(ms int64, from, to string) bool {
 	return d >= from && d <= to
 }
 
-func (db *DB) Report(from, to string, owner bool) *Report {
+func (db *DB) Report(from, to string, owner bool) *Report { return db.ReportGroup(from, to, "", owner) }
+
+// ReportGroup giống Report, nhưng danh sách "Hàng bán chạy" chỉ lấy mặt hàng thuộc nhóm group (rỗng = mọi nhóm).
+// Các số tổng (doanh thu, lãi, theo nhóm…) vẫn tính cho cả cửa hàng.
+func (db *DB) ReportGroup(from, to, group string, owner bool) *Report {
 	r := &Report{From: from, To: to, Hourly: from == to, Flow: map[string]float64{}, Groups: []map[string]any{}, Staff: []map[string]any{}, Custs: []map[string]any{}}
 	db.Read(func(s *State) {
-		type agg struct{ name, unit string; qty, rev, prof float64; n int }
+		type agg struct{ name, unit, grp string; qty, rev, prof float64; n int }
 		top := map[string]*agg{}
 		grp := map[string]*[2]float64{}
 		staff := map[string]*[2]float64{}
@@ -90,6 +94,7 @@ func (db *DB) Report(from, to string, owner bool) *Report {
 				g := "Chưa phân nhóm"
 				if p := s.Products[l.PID]; p != nil && p.Group != "" { g = p.Group }
 				if p := s.Products[l.PID]; p != nil && p.IsCombo { g = "Combo" }
+				a.grp = g
 				if grp[g] == nil { grp[g] = &[2]float64{} }
 				grp[g][0] += rev
 				grp[g][1] += rev - l.Qty*l.Cost
@@ -125,6 +130,7 @@ func (db *DB) Report(from, to string, owner bool) *Report {
 				g := "Chưa phân nhóm"
 				if p := s.Products[l.PID]; p != nil && p.Group != "" { g = p.Group }
 				if p := s.Products[l.PID]; p != nil && p.IsCombo { g = "Combo" }
+				a.grp = g
 				if grp[g] == nil { grp[g] = &[2]float64{} }
 				grp[g][0] -= l.Qty * l.Price
 				grp[g][1] -= l.Qty*l.Price - lc
@@ -148,7 +154,8 @@ func (db *DB) Report(from, to string, owner bool) *Report {
 		}
 		tl := []map[string]any{}
 		for id, a := range top {
-			tl = append(tl, map[string]any{"id": id, "name": a.name, "unit": a.unit, "qty": r3(a.qty), "rev": r0(a.rev), "profit": r0(a.prof), "n": a.n})
+			if group != "" && a.grp != group { continue }
+			tl = append(tl, map[string]any{"id": id, "name": a.name, "unit": a.unit, "qty": r3(a.qty), "rev": r0(a.rev), "profit": r0(a.prof), "n": a.n, "group": a.grp})
 		}
 		sort.Slice(tl, func(i, j int) bool { return tl[i]["rev"].(float64) > tl[j]["rev"].(float64) })
 		if len(tl) > 30 { tl = tl[:30] }

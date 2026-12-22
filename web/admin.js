@@ -410,7 +410,7 @@ ACT.cbNew = b => {
 };
 
 /* ================= BÁO CÁO ================= */
-S.rpPeriod = "today"; S.rpCustom = null; S.rpOpen = null; S.rpTab = "sales";
+S.rpPeriod = "today"; S.rpCustom = null; S.rpOpen = null; S.rpTab = "sales"; S.rpGroup = "";
 VIEWS.report = async function () {
   const [a, b] = periodRange(S.rpPeriod, S.rpCustom);
   const tabs = [["ov", "Tổng quan", "report"], ["pnl", "Kết quả kinh doanh", "report"], ["promo", "Theo chiến dịch giá", "report"], ["close", "Chốt ca cuối ngày", "money"]].filter(x => can(x[2]) && (x[0] !== "pnl" || seeCost()));
@@ -422,7 +422,7 @@ VIEWS.report = async function () {
   $("#main").innerHTML = `<div class="page"><div class="head"><h1>Báo cáo</h1><a class="btn sm" href="/api/export/invoices?from=${a}&to=${b}" download>Xuất hóa đơn ra Excel</a>${S.rpPeriod === "today" || S.rpPeriod === "yday" ? `<button class="btn sm" data-act="eodPrint">${icon("print")} In báo cáo cuối ngày</button>` : ""}</div>
     ${tabs.length > 1 ? tabBar : ""}${periodBarHtml(a, b)}
     <div id="rpBody"><div class="muted">Đang tổng hợp…</div></div></div>`;
-  const [rp, invs] = await Promise.all([api("GET", `/api/report?from=${a}&to=${b}`).catch(e => (toast(e.message, true), null)), api("GET", `/api/invoices?from=${a}&to=${b}`).catch(() => [])]);
+  const [rp, invs] = await Promise.all([api("GET", `/api/report?from=${a}&to=${b}${S.rpGroup ? "&group=" + encodeURIComponent(S.rpGroup) : ""}`).catch(e => (toast(e.message, true), null)), api("GET", `/api/invoices?from=${a}&to=${b}`).catch(() => [])]);
   if (!rp || S.view !== "report") return;
   S.rpData = { rp, invs };
   const owner = seeCost();
@@ -447,11 +447,19 @@ VIEWS.report = async function () {
       <div><div class="k">Tiền mặt ròng trong kỳ</div><div class="v">${money(F.netCash || 0)}</div></div><div><div class="k">Tài khoản ròng trong kỳ</div><div class="v">${money(F.netBank || 0)}</div></div></div>
     <div class="grid2" style="margin-top:18px;align-items:start">
       ${custRankHtml(rp, owner)}
-      <div class="section"><h2>Hàng bán chạy</h2>${rp.top.length ? `<div class="tbl"><table><thead><tr><th>#</th><th>Mặt hàng</th><th class="r">Đã bán</th><th class="r">Doanh thu</th>${owner ? '<th class="r">Lãi</th>' : ""}</tr></thead><tbody>${rp.top.slice(0, 15).map((t, i) => `<tr><td class="ps num">${i + 1}</td><td><div class="pn">${esc(t.name)}</div><div class="hbar"><i style="width:${(t.rev / topMax * 100).toFixed(1)}%"></i></div></td><td class="r">${fq(t.qty)} ${esc(t.unit)}</td><td class="r"><b>${fmt(t.rev)}</b></td>${owner ? `<td class="r">${fmt(t.profit)}</td>` : ""}</tr>`).join("")}</tbody></table></div>` : `<div class="empty">Chưa có hàng bán ra.</div>`}</div>
-      <div class="section"><h2>Theo nhóm hàng</h2>${rp.groups.length ? `<div class="tbl"><table><thead><tr><th>Nhóm</th><th class="r">Doanh thu</th>${owner ? '<th class="r">Lãi</th><th class="r">Biên</th>' : ""}</tr></thead><tbody>${rp.groups.map(g => `<tr><td class="pn">${esc(g.name)}</td><td class="r">${fmt(g.rev)}</td>${owner ? `<td class="r">${fmt(g.profit)}</td><td class="r ps">${g.rev ? (g.profit / g.rev * 100).toFixed(0) : 0}%</td>` : ""}</tr>`).join("")}</tbody></table></div>` : ""}
+      <div class="section"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h2 style="margin:0">Hàng bán chạy</h2>${rpGroupSel(rp)}</div>${rp.top.length ? `<div class="tbl"><table><thead><tr><th>#</th><th>Mặt hàng</th><th class="r">Đã bán</th><th class="r">Doanh thu</th>${owner ? '<th class="r">Lãi</th>' : ""}</tr></thead><tbody>${rp.top.slice(0, S.rpGroup ? 30 : 15).map((t, i) => `<tr><td class="ps num">${i + 1}</td><td><div class="pn">${esc(t.name)}</div><div class="hbar"><i style="width:${(t.rev / topMax * 100).toFixed(1)}%"></i></div></td><td class="r">${fq(t.qty)} ${esc(t.unit)}</td><td class="r"><b>${fmt(t.rev)}</b></td>${owner ? `<td class="r">${fmt(t.profit)}</td>` : ""}</tr>`).join("")}</tbody></table></div>` : `<div class="empty">${S.rpGroup ? "Nhóm " + esc(S.rpGroup) + " chưa có hàng bán ra trong khoảng này." : "Chưa có hàng bán ra."}</div>`}</div>
+      <div class="section"><h2>Theo nhóm hàng</h2>${rp.groups.length ? `<div class="tbl"><table><thead><tr><th>Nhóm</th><th class="r">Doanh thu</th>${owner ? '<th class="r">Lãi</th><th class="r">Biên</th>' : ""}</tr></thead><tbody>${rp.groups.map(g => `<tr class="click" data-act="rpGroupPick" data-v="${esc(g.name)}" title="Xem hàng bán chạy của nhóm này"${g.name === S.rpGroup ? ' style="background:var(--sunk)"' : ""}><td class="pn">${esc(g.name)}</td><td class="r">${fmt(g.rev)}</td>${owner ? `<td class="r">${fmt(g.profit)}</td><td class="r ps">${g.rev ? (g.profit / g.rev * 100).toFixed(0) : 0}%</td>` : ""}</tr>`).join("")}</tbody></table></div>` : ""}
         ${(rp.staff || []).length > 1 ? `<h2 style="margin-top:12px">Theo thu ngân</h2><div class="tbl"><table><tbody>${rp.staff.map(s => `<tr><td>${esc(s.name)}</td><td class="r">${s.n} HĐ</td><td class="r"><b>${fmt(s.rev)}</b></td></tr>`).join("")}</tbody></table></div>` : ""}</div></div>
     <div class="section" style="margin-top:18px"><h2>Hóa đơn (${invs.length})</h2><div id="rpInv">${invListHtml(invs)}</div></div>`;
 };
+// Ô chọn nhóm hàng cho bảng Hàng bán chạy: nhóm có bán trong kỳ, cộng các nhóm trong danh mục.
+function rpGroupSel(rp) {
+  const names = [...new Set([...(rp.groups || []).map(g => g.name), ...groups(), ...(S.rpGroup ? [S.rpGroup] : [])])].sort((a, c) => a.localeCompare(c, "vi"));
+  if (!names.length) return "";
+  return `<select id="rpGroup" class="in" style="width:auto" aria-label="Lọc theo nhóm hàng"><option value="">Tất cả nhóm</option>${names.map(g => `<option ${g === S.rpGroup ? "selected" : ""}>${esc(g)}</option>`).join("")}</select>`;
+}
+ON_CHANGE.rpGroup = el => { S.rpGroup = el.value; VIEWS.report(); };
+ACT.rpGroupPick = b => { S.rpGroup = S.rpGroup === b.dataset.v ? "" : b.dataset.v; VIEWS.report(); };
 function invListHtml(invs) {
   if (!invs.length) return `<div class="empty">Chưa có hóa đơn.</div>`;
   return `<div class="tbl"><table><thead><tr><th>Mã</th><th>Thời gian</th><th>Khách</th><th>Mặt hàng</th><th class="r">Tổng</th><th>Thanh toán</th></tr></thead><tbody>${invs.slice(0, 300).map(v => {
@@ -916,12 +924,21 @@ async function loadPrinters() {
 }
 async function loadBackups() {
   const l = await api("GET", "/api/backups").catch(() => null); const box = $("#bkList"); if (!l || !box) return;
-  box.innerHTML = l.length ? `<div class="tbl"><table><tbody>${l.slice(0, 12).map(b => `<tr><td class="num">${esc(b.name)}</td><td class="r ps">${(b.size / 1024).toFixed(0)} KB</td><td class="r"><button class="btn sm" data-act="bkRestore" data-n="${esc(b.name)}" data-confirm="Bấm lần nữa: khôi phục về bản này">Khôi phục</button></td></tr>`).join("")}</tbody></table></div>` : "Chưa có bản sao lưu.";
+  box.innerHTML = l.length ? `<div class="tbl"><table><tbody>${l.slice(0, 12).map(b => `<tr><td class="num">${esc(b.name)}</td><td class="r ps">${(b.size / 1024).toFixed(0)} KB</td><td class="r"><button class="btn sm" data-act="bkRestore" data-n="${esc(b.name)}">Khôi phục</button></td></tr>`).join("")}</tbody></table></div>` : "Chưa có bản sao lưu.";
 }
 ACT.bkNow = async () => { if (await run(() => api("POST", "/api/backups"), r => "Đã sao lưu " + r.name)) loadBackups(); };
 ACT.bkFolder = () => run(() => api("POST", "/api/open-folder"), "Đã mở thư mục trên máy chính");
-ACT.bkRestore = async b => { if (await run(() => api("POST", "/api/backups/restore", { name: b.dataset.n }, { timeout: 60000 }), "Đã khôi phục dữ liệu")) await refresh(); };
-ON_CHANGE.bkUpload = async el => { const f = el.files[0]; if (!f) return; const fd = new FormData(); fd.append("file", f); if (await run(() => api("POST", "/api/backups/upload", fd), "Đã khôi phục từ file")) await refresh(); };
+const BK_WARN = "Dữ liệu hiện tại sẽ được thay bằng bản sao lưu. Phần mềm tự lưu một bản trước khi khôi phục, nhưng các đơn bán sau thời điểm sao lưu sẽ không còn trên màn hình.";
+ACT.bkRestore = async b => {
+  const pin = await askPin("Khôi phục bản " + b.dataset.n, BK_WARN); if (!pin) return;
+  if (await run(() => api("POST", "/api/backups/restore", { name: b.dataset.n, pin }, { timeout: 60000 }), "Đã khôi phục dữ liệu")) await refresh();
+};
+ON_CHANGE.bkUpload = async el => {
+  const f = el.files[0]; if (!f) return;
+  const pin = await askPin("Khôi phục từ file " + f.name, BK_WARN); el.value = ""; if (!pin) return;
+  const fd = new FormData(); fd.append("pin", pin); fd.append("file", f);
+  if (await run(() => api("POST", "/api/backups/upload", fd, { timeout: 120000 }), "Đã khôi phục từ file")) await refresh();
+};
 ACT.shutdown = async () => { await api("POST", "/api/shutdown").catch(() => {}); clearInterval(pollT); $("#app").innerHTML = `<div class="login"><div class="box"><div class="sign"><small>Digital Shop</small><b>Đã tắt</b></div><p class="muted" style="margin:0;text-align:center">Dữ liệu đã được lưu. Mở lại bằng biểu tượng Digital Shop trên màn hình. Có thể đóng cửa sổ này.</p></div></div>`; };
 
 /* ---------- tự xác nhận chuyển khoản ---------- */
@@ -1374,7 +1391,7 @@ VIEWS.pricing = function () {
   $("#main").innerHTML = `<div class="page"><div class="head"><h1>Thiết lập giá</h1>
       <button class="btn sm ghost" data-act="go" data-v="products">← Hàng hóa</button>
       ${can("import") ? `<button class="btn sm" data-act="impGo" data-k="prices">${icon("import")} Nhập bảng giá từ file</button>` : ""}
-      <a class="btn sm" href="/api/export/prices" download>Xuất bảng giá</a></div>
+      <a class="btn sm" href="/api/export/prices${S.pr.g ? "?group=" + encodeURIComponent(S.pr.g) : ""}" download>Xuất bảng giá${S.pr.g ? " (nhóm này)" : ""}</a></div>
     <div class="stats">${stat("all", "Mặt hàng", all.length)}${own ? stat("nocost", "Chưa có giá vốn", noCost, noCost ? "warn" : "") : ""}${stat("noprice", "Chưa có giá bán", noPrice, noPrice ? "warn" : "")}${own ? stat("loss", "Bán thấp hơn giá vốn", loss, loss ? "bad" : "") : ""}</div>
     <div class="row" style="margin:12px 0 8px"><div class="search grow" style="min-width:220px">${icon("search")}<input id="prQ" class="in" type="search" autocomplete="off" placeholder="Tìm tên, mã hàng, mã vạch" value="${esc(S.pr.q)}"></div>
       <select id="prF" class="in" style="width:auto">${[["all", "Tất cả"], ...(own ? [["nocost", "Chưa có giá vốn"]] : []), ["noprice", "Chưa có giá bán"], ...(own ? [["loss", "Bán thấp hơn giá vốn"]] : []), ["edited", "Đang sửa, chưa lưu"]].map(([k, t]) => `<option value="${k}" ${k === S.pr.f ? "selected" : ""}>${t}</option>`).join("")}</select>
