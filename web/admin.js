@@ -652,10 +652,11 @@ VIEWS.import = function () {
     ${!P ? `<div class="stack">
       <label class="drop" id="drop" for="impFile"><b style="font-size:16px">Kéo thả file vào đây, hoặc bấm để chọn file</b><span class="muted">Nhận file Excel .xlsx và .xls (cả đời cũ 97–2003), .csv, file xuất từ KiotViet, MISA SME/AMIS, MISA eShop</span>
         <input type="file" id="impFile" accept=".xlsx,.xls,.csv,.htm,.html,.txt" hidden></label>
-      <div class="row"><label for="impKind" class="lbl">Loại dữ liệu</label><select id="impKind" class="in" style="width:auto">${[["auto", "Tự nhận diện"], ["products", "Hàng hóa"], ["customers", "Khách hàng"], ["suppliers", "Nhà cung cấp"], ["invoices", "Lịch sử hóa đơn bán (chi tiết)"]].map(([k, t]) => `<option value="${k}" ${k === S.impKind ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+      <div class="row"><label for="impKind" class="lbl">Loại dữ liệu</label><select id="impKind" class="in" style="width:auto">${[["auto", "Tự nhận diện"], ["products", "Hàng hóa"], ["prices", "Thiết lập giá (giá nhập, giá bán)"], ["customers", "Khách hàng"], ["suppliers", "Nhà cung cấp"], ["invoices", "Lịch sử hóa đơn bán (chi tiết)"]].map(([k, t]) => `<option value="${k}" ${k === S.impKind ? "selected" : ""}>${t}</option>`).join("")}</select></div>
       <div class="steps">
         <div class="card"><h3>Từ KiotViet</h3><ol><li><b>Hàng hóa</b> → Danh sách hàng hóa → nút <b>Xuất file</b> (lấy cả đơn vị quy đổi, mã vạch, vị trí)</li><li><b>Khách hàng</b> / <b>Nhà cung cấp</b> → Xuất file (lấy cả nợ hiện tại)</li><li><b>Hóa đơn</b> → Xuất file <b>chi tiết</b> để có lịch sử bán cho báo cáo và gợi ý combo</li></ol></div>
         <div class="card"><h3>Từ MISA SME / AMIS kế toán</h3><ol><li>Danh mục → <b>Vật tư hàng hóa</b> → Tiện ích → <b>Xuất khẩu</b> ra Excel, tích chọn Mã, Tên, Nhóm VTHH, Đơn vị tính chính, Số lượng tồn, Giá trị tồn, Đơn giá bán</li><li>Danh mục Khách hàng / Nhà cung cấp → Xuất khẩu</li><li>File có dòng tiêu đề “DANH SÁCH…” ở trên vẫn đọc được</li></ol></div>
+        <div class="card"><h3>Thiết lập giá: giá nhập, giá bán riêng</h3><ol><li>Phần mềm cũ xuất giá nhập và giá bán ra hai file: nhập <b>danh mục hàng hóa trước</b>, rồi chọn loại <b>Thiết lập giá</b> và nhập từng file giá</li><li>Mỗi dòng được khớp theo mã hàng, mã vạch, rồi tên; chỉ sửa giá của hàng đã có, không thêm hàng, không đổi tồn kho</li><li>Xem bảng thay đổi (giá cũ → giá mới) trước khi bấm áp dụng. Ô giá trống hoặc 0 giữ giá cũ</li></ol></div>
         <div class="card"><h3>Từ MISA eShop, Sổ Tạp Hóa V1.0, file tự làm</h3><ol><li>MISA eShop: Hàng hóa → Xuất khẩu</li><li>Sổ Tạp Hóa V1.0: Kho hàng → Xuất CSV</li><li>File tự làm: cần một dòng tiêu đề như “Tên hàng, ĐVT, Giá bán, Giá vốn, Tồn kho, Mã vạch, HSD”</li></ol></div></div>
       <p class="ps" style="margin:0">Trước khi nhập, phần mềm tự sao lưu dữ liệu hiện tại. Nhập lại file nhiều lần không bị trùng: hàng trùng mã sẽ được cập nhật.</p></div>` : impPreviewHtml()}
   </div>`;
@@ -672,7 +673,7 @@ async function impUpload(file) {
   const fd = new FormData(); fd.append("file", file); fd.append("kind", S.impKind);
   toast("Đang đọc file " + file.name + "…");
   const p = await run(() => api("POST", "/api/import/preview", fd));
-  if (p) { S.imp = p; S.imp.mode = "upsert"; S.impRes = null; VIEWS.import(); }
+  if (p) { S.imp = p; S.imp.mode = p.kind === "prices" ? "both" : "upsert"; S.impRes = null; VIEWS.import(); impPlanLoad(); }
 }
 function impPreviewHtml() {
   const P = S.imp, used = new Set(Object.values(P.mapping));
@@ -680,37 +681,78 @@ function impPreviewHtml() {
   return `<div class="stack">
     <div class="card row"><div class="grow"><div class="lbl">File</div><b>${esc(P.fileName)}</b> · ${fmt(P.rows)} dòng dữ liệu</div>
       <div><div class="lbl">Nhận ra từ</div><span class="pill green">${esc(P.source)}</span></div>
-      <div class="field"><label for="impK2">Loại</label><select id="impK2" class="in sm">${[["products", "Hàng hóa"], ["customers", "Khách hàng"], ["suppliers", "Nhà cung cấp"], ["invoices", "Lịch sử hóa đơn"]].map(([k, t]) => `<option value="${k}" ${k === P.kind ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+      <div class="field"><label for="impK2">Loại</label><select id="impK2" class="in sm">${[["products", "Hàng hóa"], ["prices", "Thiết lập giá"], ["customers", "Khách hàng"], ["suppliers", "Nhà cung cấp"], ["invoices", "Lịch sử hóa đơn"]].map(([k, t]) => `<option value="${k}" ${k === P.kind ? "selected" : ""}>${t}</option>`).join("")}</select></div>
       ${P.sheets.length > 1 ? `<div class="field"><label for="impSheet">Trang tính</label><select id="impSheet" class="in sm">${P.sheets.map((s, i) => `<option value="${i}" ${i === P.sheet ? "selected" : ""}>${esc(s)}</option>`).join("")}</select></div>` : ""}
       <div class="field"><label for="impHeader">Dòng tiêu đề</label><input id="impHeader" class="in sm num" style="width:70px" type="number" min="1" value="${P.header + 1}"></div>
       <button class="btn sm ghost" data-act="impCancel">Chọn file khác</button></div>
     ${(P.notes || []).map(n => `<div class="banner">${esc(n)}</div>`).join("")}
     <div class="grid2" style="align-items:start">
       <div class="card"><h3 style="margin-bottom:8px">Ghép cột</h3><div class="tbl maptbl" style="border:0"><table><tbody>${P.fields.map(f => `<tr><td>${esc(f.label)}${f.need ? ' <span style="color:var(--red)">*</span>' : ""}</td><td><select class="in sm" data-ch="impMap" data-f="${f.key}">${colOpts(P.mapping[f.key] ?? -1)}</select></td></tr>`).join("")}</tbody></table></div></div>
-      <div class="card stack"><h3>Cách nhập</h3>
+      ${P.kind === "prices" ? impPriceCard() : `<div class="card stack"><h3>Cách nhập</h3>
         <label class="check"><input type="radio" name="impMode" value="upsert" data-ch="impMode" ${P.mode === "upsert" ? "checked" : ""}> Thêm mới, và cập nhật nếu đã có (trùng mã / mã vạch / tên)</label>
         <label class="check"><input type="radio" name="impMode" value="skip" data-ch="impMode" ${P.mode === "skip" ? "checked" : ""}> Chỉ thêm mới, bỏ qua dòng đã có</label>
         ${P.kind === "products" ? `<label class="check"><input type="radio" name="impMode" value="keepStock" data-ch="impMode" ${P.mode === "keepStock" ? "checked" : ""}> Cập nhật tên, giá… nhưng giữ nguyên tồn kho hiện tại</label>` : ""}
-        <button class="btn pri lg" data-act="impCommit">Nhập ${fmt(P.rows)} dòng</button></div></div>
+        <button class="btn pri lg" data-act="impCommit">Nhập ${fmt(P.rows)} dòng</button></div>`}</div>
+    ${P.kind === "prices" ? impPlanHtml() : ""}
     <div class="section"><h3>Xem trước ${P.sample.length} dòng đầu</h3><div class="tbl"><table><thead><tr>${P.columns.map((c, i) => `<th class="${used.has(i) ? "colhit" : ""}">${esc(c)}</th>`).join("")}</tr></thead><tbody>${P.sample.map(r => `<tr>${r.map((v, i) => `<td class="${used.has(i) ? "" : "ps"}">${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></div></div>`;
 }
-ON_CHANGE.impMap = el => { const v = +el.value; if (v < 0) delete S.imp.mapping[el.dataset.f]; else S.imp.mapping[el.dataset.f] = v; VIEWS.import(); };
-ON_CHANGE.impMode = el => { S.imp.mode = el.value; };
-async function impReconf(o) { const p = await run(() => api("POST", "/api/import/reconfigure", Object.assign({ token: S.imp.token, sheet: S.imp.sheet, header: S.imp.header, kind: "" }, o))); if (p) { p.fileName = S.imp.fileName; p.mode = S.imp.mode; S.imp = p; VIEWS.import(); } }
+ON_CHANGE.impMap = el => { const v = +el.value; if (v < 0) delete S.imp.mapping[el.dataset.f]; else S.imp.mapping[el.dataset.f] = v; VIEWS.import(); impPlanLoad(); };
+ON_CHANGE.impMode = el => { S.imp.mode = el.value; if (S.imp.kind === "prices") impPlanLoad(); };
+async function impReconf(o) { const p = await run(() => api("POST", "/api/import/reconfigure", Object.assign({ token: S.imp.token, sheet: S.imp.sheet, header: S.imp.header, kind: "" }, o))); if (p) { const was = S.imp.kind; p.fileName = S.imp.fileName; p.mode = p.kind === was ? S.imp.mode : p.kind === "prices" ? "both" : "upsert"; S.imp = p; VIEWS.import(); impPlanLoad(); } }
 ON_CHANGE.impK2 = el => impReconf({ kind: el.value });
 ON_CHANGE.impSheet = el => impReconf({ sheet: +el.value, header: 0 });
 ON_CHANGE.impHeader = el => impReconf({ header: Math.max(0, (+el.value || 1) - 1) });
 ACT.impCancel = () => { S.imp = null; VIEWS.import(); };
 ACT.impCommit = async b => {
+  if (S.imp.kind === "prices" && !(S.imp.plan && S.imp.plan.counts.change)) { toast("Không có giá nào cần đổi"); return; }
   b.disabled = true;
   const r = await run(() => api("POST", "/api/import/commit", { token: S.imp.token, mapping: S.imp.mapping, mode: S.imp.mode }, { timeout: 120000 }));
   b.disabled = false;
   if (r) { S.impRes = Object.assign(r, { kind: S.imp.kind, file: S.imp.fileName }); S.imp = null; await refresh(true); VIEWS.import(); }
 };
 function impResultHtml() {
-  const r = S.impRes, go = { products: "products", customers: "customers", suppliers: "suppliers", invoices: "report" }[r.kind];
+  const r = S.impRes, go = { prices: "products", products: "products", customers: "customers", suppliers: "suppliers", invoices: "report" }[r.kind];
+  if (r.kind === "prices") return `<div class="banner green" style="margin-bottom:14px"><span class="grow">Đã áp dụng bảng giá <b>${esc(r.file)}</b>: đổi giá <b>${r.updated}</b> mặt hàng${r.units ? `, trong đó <b>${r.units}</b> giá đơn vị lớn` : ""}${r.skipped ? `, bỏ qua ${r.skipped} dòng` : ""}. Tồn kho và tên hàng giữ nguyên.</span><button class="btn sm" data-act="go" data-v="products">Xem hàng hóa</button></div>
+    ${(r.errors || []).length ? `<div class="banner red" style="margin-bottom:14px;display:block">${r.errors.map(esc).join("<br>")}</div>` : ""}`;
   return `<div class="banner green" style="margin-bottom:14px"><span class="grow">Đã nhập <b>${esc(r.file)}</b>: thêm mới <b>${r.added}</b>, cập nhật <b>${r.updated}</b>${r.units ? `, gộp <b>${r.units}</b> đơn vị quy đổi` : ""}${r.skipped ? `, bỏ qua ${r.skipped} dòng` : ""}.</span><button class="btn sm" data-act="go" data-v="${go}">Xem kết quả</button></div>
     ${(r.errors || []).length ? `<div class="banner red" style="margin-bottom:14px;display:block">${r.errors.map(esc).join("<br>")}</div>` : ""}`;
+}
+
+/* Thiết lập giá: xem trước giá cũ → giá mới, rồi mới áp dụng */
+function impPriceCard() {
+  const P = S.imp, L = P.plan, n = L ? L.counts.change || 0 : 0;
+  const opt = (v, t) => `<label class="check"><input type="radio" name="impMode" value="${v}" data-ch="impMode" ${P.mode === v ? "checked" : ""}> ${t}</label>`;
+  return `<div class="card stack"><h3>Cập nhật giá nào</h3>
+    ${opt("both", "Cả giá nhập và giá bán có trong file")}${opt("price", "Chỉ giá bán")}${opt("cost", "Chỉ giá nhập (giá vốn)")}
+    <div class="ps">Chỉ sửa giá của hàng đã có. Không thêm hàng, không đổi tên, ĐVT, tồn kho. Ô giá trống hoặc 0 giữ giá cũ.</div>
+    <button class="btn pri lg" data-act="impCommit" ${n ? "" : "disabled"}>${!L ? "Đang so giá…" : n ? `Áp dụng ${fmt(n)} thay đổi giá` : "Không có giá nào cần đổi"}</button></div>`;
+}
+let impPlanSeq = 0;
+async function impPlanLoad() {
+  const P = S.imp; if (!P || P.kind !== "prices") return;
+  const seq = ++impPlanSeq;
+  P.plan = null;
+  try {
+    const L = await api("POST", "/api/import/prices", { token: P.token, mapping: P.mapping, mode: P.mode });
+    if (seq !== impPlanSeq || S.imp !== P) return;
+    P.plan = L; VIEWS.import();
+  } catch (e) { if (seq === impPlanSeq) toast(e.message || "Không so được giá"); }
+}
+function impPlanHtml() {
+  const L = S.imp.plan; if (!L) return `<div class="section muted">Đang so giá trong file với giá hiện tại…</div>`;
+  const c = L.counts || {}, money0 = v => v ? money(v) : "—";
+  const st = { change: ["blue", "Đổi giá"], same: ["mute", "Giữ nguyên"], notfound: ["red", "Không khớp"], ambiguous: ["red", "Trùng tên"], dup: ["amber", "Dòng trùng"], empty: ["mute", "Ô giá trống"] };
+  const cell = (has, o, n) => has ? `<span class="ps" style="text-decoration:line-through">${money0(o)}</span> → <b>${money0(n)}</b>` : `<span class="ps">${money0(n)}</span>`;
+  const showP = L.what !== "cost", showC = L.what !== "price" && L.canCost;
+  return `<div class="section"><h3>So với giá hiện tại</h3>
+    <div class="row" style="gap:8px;margin-bottom:8px">${[["change", "đổi giá"], ["same", "giữ nguyên"], ["notfound", "không khớp hàng nào"], ["ambiguous", "trùng tên"], ["dup", "dòng trùng"], ["empty", "ô giá trống"]].filter(([k]) => c[k]).map(([k, t]) => `<span class="pill ${st[k][0]}">${fmt(c[k])} ${t}</span>`).join("")}${c.warn ? `<span class="pill amber">${fmt(c.warn)} cần xem lại</span>` : ""}</div>
+    ${(L.notes || []).map(n => `<div class="banner" style="margin-bottom:8px">${esc(n)}</div>`).join("")}
+    ${L.rows && L.rows.length ? `<div class="tbl"><table><thead><tr><th>Dòng</th><th>Trong file</th><th>Mặt hàng khớp</th><th>ĐVT</th>${showC ? "<th class=\"r\">Giá nhập</th>" : ""}${showP ? "<th class=\"r\">Giá bán</th>" : ""}<th></th></tr></thead><tbody>${L.rows.slice(0, 300).map(r => `<tr>
+      <td class="ps num">${r.row}</td><td>${esc(r.code)} ${esc(r.name)}</td>
+      <td>${r.pid ? `<span class="pn">${esc(r.pname)}</span> <span class="ps">${esc(r.pcode)} · theo ${esc(r.by)}</span>` : "—"}</td>
+      <td>${esc(r.unit || "")}</td>
+      ${showC ? `<td class="r">${r.pid ? cell(r.hasCost, r.oldCost, r.newCost) : ""}</td>` : ""}${showP ? `<td class="r">${r.pid ? cell(r.hasPrice, r.oldPrice, r.newPrice) : ""}</td>` : ""}
+      <td><span class="pill ${st[r.status][0]}">${st[r.status][1]}</span>${r.warn ? `<div class="ps" style="color:var(--amber)">${esc(r.warn)}</div>` : ""}</td></tr>`).join("")}</tbody></table></div>${L.rows.length > 300 ? `<div class="ps">Đang hiện 300 dòng đầu trong ${fmt(L.rows.length)} dòng cần xem.</div>` : ""}` : ""}</div>`;
 }
 
 /* Thiết bị và người đang kết nối vào máy chủ (làm mới mỗi 5 giây khi đang mở Cài đặt) */

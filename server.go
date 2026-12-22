@@ -949,6 +949,19 @@ func (s *Server) routes() {
 		if j == nil { fail(w, 400, "Phiên nhập file đã hết hạn, chọn lại file"); return }
 		writeJSON(w, j.Reconfigure(req.Sheet, req.Header, req.Kind))
 	}))
+	// thiết lập giá: xem trước các thay đổi giá nhập, giá bán trước khi ghi
+	m.HandleFunc("POST /api/import/prices", s.auth("import", func(w http.ResponseWriter, r *http.Request, u *User) {
+		var req struct {
+			Token   string         `json:"token"`
+			Mapping map[string]int `json:"mapping"`
+			Mode    string         `json:"mode"`
+		}
+		if err := readJSON(r, &req); err != nil { failErr(w, err); return }
+		j := getJob(req.Token)
+		if j == nil { fail(w, 400, "Phiên nhập file đã hết hạn, chọn lại file"); return }
+		if j.Kind != "prices" { fail(w, 400, "File này không phải bảng giá"); return }
+		writeJSON(w, s.db.PlanPrices(j, req.Mapping, req.Mode, u))
+	}))
 	m.HandleFunc("POST /api/import/commit", s.auth("import", func(w http.ResponseWriter, r *http.Request, u *User) {
 		var req struct {
 			Token   string         `json:"token"`
@@ -959,7 +972,13 @@ func (s *Server) routes() {
 		j := getJob(req.Token)
 		if j == nil { fail(w, 400, "Phiên nhập file đã hết hạn, chọn lại file"); return }
 		s.db.Backup("-truoc-nhap-file")
-		res, err := s.db.CommitImport(j, req.Mapping, req.Mode, u)
+		var res *ImportResult
+		var err error
+		if j.Kind == "prices" {
+			res, err = s.db.CommitPrices(j, req.Mapping, req.Mode, u)
+		} else {
+			res, err = s.db.CommitImport(j, req.Mapping, req.Mode, u)
+		}
 		if err != nil { failErr(w, err); return }
 		jobsMu.Lock(); delete(jobs, req.Token); jobsMu.Unlock()
 		writeJSON(w, res)
@@ -1250,6 +1269,24 @@ func exportXLSX(st *State, what string, r *http.Request, owner bool) ([]byte, st
 			rows = append(rows, row)
 		}
 		return WriteXLSX("Hàng hóa", cols, rows), "hang-hoa-" + stamp + ".xlsx"
+	case "prices":
+		// bảng giá hiện tại: sửa trong Excel rồi nhập lại ở mục Thiết lập giá
+		cols := []XCol{{"Mã hàng", 14, false}, {"Tên hàng", 38, false}, {"ĐVT", 8, false}, {"Mã vạch", 16, false}, {"Giá nhập", 12, true}, {"Giá bán", 12, true}}
+		ps := values(st.Products)
+		sort.Slice(ps, func(i, j int) bool { return ps[i].Name < ps[j].Name })
+		rows := [][]any{}
+		for _, p := range ps {
+			if p.IsCombo { continue }
+			var cost any = p.Cost
+			if !owner { cost = nil }
+			rows = append(rows, []any{p.Code, p.Name, p.Unit, p.Barcode, cost, p.Price})
+			for _, cv := range p.Units {
+				var uc any = r0(p.Cost * cv.Ratio)
+				if !owner { uc = nil }
+				rows = append(rows, []any{p.Code, p.Name, cv.Name, cv.Barcode, uc, cv.Price})
+			}
+		}
+		return WriteXLSX("Bảng giá", cols, rows), "bang-gia-" + stamp + ".xlsx"
 	case "customers", "suppliers":
 		m := st.Customers
 		title := "Khách hàng"

@@ -37,6 +37,15 @@ var importKinds = map[string][]Field{
 		{Key: "type", Label: "Loại hàng", Syn: []string{"Loại hàng", "Tính chất", "Loại"}},
 		{Key: "active", Label: "Đang kinh doanh", Syn: []string{"Đang kinh doanh", "Trạng thái", "Ngừng kinh doanh"}},
 	},
+	"prices": {
+		{Key: "code", Label: "Mã hàng", Syn: []string{"Mã hàng", "Mã SKU", "Mã hàng hóa", "Mã sản phẩm", "Mã SP", "Mã VTHH", "SKU", "Mã"}},
+		{Key: "barcode", Label: "Mã vạch", Syn: []string{"Mã vạch", "Barcode", "Mã code"}},
+		{Key: "name", Label: "Tên hàng", Syn: []string{"Tên hàng", "Tên hàng hóa", "Tên sản phẩm", "Tên VTHH", "Tên vật tư hàng hóa", "Mặt hàng", "Sản phẩm", "Tên"}},
+		{Key: "unit", Label: "Đơn vị tính", Syn: []string{"ĐVT", "Đơn vị tính", "Đơn vị tính chính", "Đơn vị", "Đơn vị cơ bản"}},
+		{Key: "baseCode", Label: "Mã ĐVT cơ bản", Syn: []string{"Mã ĐVT Cơ bản", "Mã đơn vị cơ bản", "Mã hàng cơ bản"}},
+		{Key: "cost", Label: "Giá nhập (giá vốn)", Syn: []string{"Giá nhập", "Giá vốn", "Giá mua", "Giá nhập cuối", "Đơn giá mua gần nhất", "Đơn giá mua cố định", "Đơn giá mua", "Giá vốn trung bình"}},
+		{Key: "price", Label: "Giá bán", Syn: []string{"Giá bán", "Giá bán lẻ", "Đơn giá bán", "Đơn giá bán 1", "Đơn giá bán cố định", "Giá niêm yết", "Bảng giá chung", "Giá chung", "Giá lẻ", "Đơn giá", "Giá"}},
+	},
 	"customers": {
 		{Key: "code", Label: "Mã khách hàng", Syn: []string{"Mã khách hàng", "Mã KH", "Mã đối tượng", "Mã"}},
 		{Key: "name", Label: "Tên khách hàng", Need: true, Syn: []string{"Tên khách hàng", "Tên khách", "Tên KH", "Khách hàng", "Tên đối tượng", "Họ tên", "Họ và tên", "Tên"}},
@@ -67,7 +76,7 @@ var importKinds = map[string][]Field{
 	},
 }
 
-var kindLabels = map[string]string{"products": "Hàng hóa", "customers": "Khách hàng", "suppliers": "Nhà cung cấp", "invoices": "Lịch sử hóa đơn bán"}
+var kindLabels = map[string]string{"prices": "Thiết lập giá (giá nhập, giá bán)", "products": "Hàng hóa", "customers": "Khách hàng", "suppliers": "Nhà cung cấp", "invoices": "Lịch sử hóa đơn bán"}
 
 type ImportJob struct {
 	Token   string
@@ -180,6 +189,15 @@ func NewImport(fileName string, data []byte, kind string) (*Preview, error) {
 			}
 		}
 	}
+	if bestKind == "products" && (kind == "" || kind == "auto") && isPriceSheet(sheets[bestSheet].Rows[bestRow]) {
+		bestKind = "prices" // chỉ có mã, tên và cột giá: là bảng giá xuất riêng
+	}
+	if kind == "prices" && bestScore >= 1 {
+		m := autoMap(sheets[bestSheet].Rows[bestRow], importKinds["prices"])
+		_, hp := m["price"]
+		_, hc := m["cost"]
+		if hp || hc { bestScore = 2 }
+	}
 	if bestScore < 2 {
 		return nil, uerr("Không nhận ra dòng tiêu đề cột trong file. File cần có dòng tiêu đề như \"Mã hàng, Tên hàng, ĐVT, Giá bán, Tồn kho\"")
 	}
@@ -234,6 +252,11 @@ func (j *ImportJob) preview(mapping map[string]int) *Preview {
 	if j.Kind == "products" {
 		if _, ok := mapping["baseCode"]; ok { p.Notes = append(p.Notes, "File có đơn vị quy đổi (thùng, lốc…): các dòng đơn vị lớn sẽ được gộp vào mặt hàng gốc") }
 		if _, ok := mapping["price"]; !ok { p.Notes = append(p.Notes, "Không thấy cột giá bán: mặt hàng sẽ có giá 0, nhớ sửa lại") }
+	}
+	if j.Kind == "prices" {
+		_, hp := mapping["price"]
+		_, hc := mapping["cost"]
+		if !hp && !hc { p.Notes = append(p.Notes, "Chưa chọn cột giá bán hoặc giá nhập") }
 	}
 	if j.Kind == "invoices" { p.Notes = append(p.Notes, "Hóa đơn cũ chỉ dùng cho báo cáo và gợi ý combo, không trừ tồn kho") }
 	return p
