@@ -958,7 +958,6 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /api/import/preview", s.auth("import", func(w http.ResponseWriter, r *http.Request, u *User) {
 		r.Body = http.MaxBytesReader(w, r.Body, 60<<20)
 		if err := r.ParseMultipartForm(60 << 20); err != nil { fail(w, 400, "File quá lớn hoặc bị lỗi khi gửi"); return }
-		if code, msg := s.recheckPin(r, u, r.FormValue("pin")); code != 0 { fail(w, code, msg); return }
 		f, hdr, err := r.FormFile("file")
 		if err != nil { fail(w, 400, "Chưa chọn file"); return }
 		defer f.Close()
