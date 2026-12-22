@@ -165,7 +165,7 @@ VIEWS.products = function () {
     }).join("")}</tbody></table></div>${items.length > show.length ? `<div class="muted small" style="margin-top:8px">Đang hiện 400/${items.length} mặt hàng, gõ để tìm.</div>` : ""}`}
   </div>`;
 };
-ON_INPUT.pQ = el => { S.pQ = el.value; VIEWS.products(); };
+ON_INPUT.pQ = el => { S.pQ = el.value; render(); }; // render() giữ con trỏ trong ô tìm sau khi vẽ lại trang
 ON_CHANGE.pGroup = el => { S.pGroup = el.value; VIEWS.products(); };
 ACT.pFilter = b => { S.pFilter = S.pFilter === b.dataset.v ? "all" : b.dataset.v; VIEWS.products(); };
 ACT.dispose = async () => { const r = await run(() => api("POST", "/api/products/dispose", { ids: [] }), c => `Đã xuất hủy ${c.lines.length} mặt hàng (${c.code})`); if (r) refresh(true); };

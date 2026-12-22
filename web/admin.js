@@ -39,7 +39,7 @@ async function loadWalkin() {
   if (S.view !== "customers") return;
   try { const w = await api("GET", "/api/walkin"); const ch = !S.walkin || JSON.stringify(w) !== JSON.stringify(S.walkin); S.walkin = w; if (ch && S.view === "customers" && document.activeElement?.id !== "cQ") VIEWS.customers(); } catch (e) { /* ngoại tuyến: bỏ qua */ }
 }
-ON_INPUT.cQ = el => { S.cQ = el.value; VIEWS.customers(); };
+ON_INPUT.cQ = el => { S.cQ = el.value; render(); }; // render() giữ con trỏ trong ô tìm sau khi vẽ lại trang
 ON_CHANGE.cOnlyDebt = el => { S.cOnlyDebt = el.checked; VIEWS.customers(); };
 
 function partyForm(kind, p) {
