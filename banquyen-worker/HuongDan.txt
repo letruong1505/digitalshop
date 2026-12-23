@@ -1,6 +1,6 @@
 MUA BẢN QUYỀN ONLINE (Digital Shop / Digital FnB) — HƯỚNG DẪN CÀI ĐẶT
 ======================================================================
-Khách bấm "Mua bản quyền" trong phần mềm -> chọn 1 năm / 2 năm / vĩnh viễn -> quét QR (MB Bank 0906027657)
+Khách bấm "Mua bản quyền" trong phần mềm -> chọn 1 năm / 2 năm / vĩnh viễn -> quét QR (MB Bank, tài khoản công ty)
 -> SePay báo tiền về -> Worker tự ký mã kích hoạt -> khách bấm "Nhận mã đã mua" trong phần mềm là xong.
 
 Địa chỉ sau khi cài:  https://namlinh-banquyen.namlinh.workers.dev
@@ -49,7 +49,7 @@ Giải nén file zip này vào D:\banquyen-worker, mở cmd tại thư mục đ�
 
 8) Khai báo webhook trên SePay (my.sepay.vn -> Tích hợp WebHooks -> Thêm webhooks):
       - Sự kiện: Có tiền vào
-      - Tài khoản ngân hàng: MB 0906027657
+      - Tài khoản ngân hàng: MB, tài khoản đứng tên công ty
       - Gọi đến URL: https://namlinh-banquyen.namlinh.workers.dev/sepay
       - Kiểu chứng thực: API Key, dán đúng chuỗi SEPAY_API_KEY ở bước 5
       - "Bỏ qua nếu không có code thanh toán": KHÔNG tích
