@@ -1,5 +1,5 @@
 ĐIỀU KHOẢN SỬ DỤNG PHẦN MỀM DIGITAL SHOP
-Phiên bản điều khoản 1.1 — áp dụng cho Digital Shop 3.x
+Phiên bản điều khoản 1.2 — áp dụng cho Digital Shop 3.x
 
 1. CÁC BÊN VÀ PHẠM VI ÁP DỤNG
 
@@ -55,7 +55,7 @@ Vi phạm mục này là căn cứ để Nhà cung cấp chấm dứt Bản quy�
 
 Phí Bản quyền theo Phụ lục hoặc báo giá, thanh toán trước khi bàn giao; phần mềm không chịu thuế GTGT.
 
-5.1. Bên sử dụng thanh toán bằng chuyển khoản vào tài khoản của Nhà cung cấp hoặc tiền mặt có phiếu thu. Nhà cung cấp xuất hóa đơn điện tử sau khi nhận đủ tiền.
+5.1. Bên sử dụng thanh toán bằng chuyển khoản vào tài khoản ngân hàng đứng tên Công ty TNHH Giải pháp & Ứng dụng Công nghệ Nam Linh tại Ngân hàng TMCP Quân đội (MB). Nhà cung cấp không nhận tiền vào tài khoản cá nhân. Nhà cung cấp xuất hóa đơn điện tử sau khi nhận đủ tiền.
 
 5.2. Sản phẩm phần mềm và dịch vụ phần mềm thuộc đối tượng không chịu thuế giá trị gia tăng theo khoản 21 Điều 5 Luật Thuế giá trị gia tăng số 48/2024/QH15. Hóa đơn ghi "không chịu thuế" cho phần này.
 
@@ -170,7 +170,7 @@ PHỤ LỤC: GÓI BẢN QUYỀN VÀ LIÊN HỆ
 
 Liên hệ hỗ trợ
 - Điện thoại / Zalo: 0968.646.853
-- Email: namlinh.educenter@gmail.com
+- Email: hotro@namlinh.com.vn
 - Giờ hỗ trợ: 8:00–18:00
 - Địa chỉ: Xóm Liên Minh, xã Hùng Châu, tỉnh Nghệ An
 

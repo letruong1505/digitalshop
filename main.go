@@ -22,9 +22,9 @@ var webFS embed.FS
 
 const (
 	AppName    = "Digital Shop"
-	AppVersion = "3.1.38"
+	AppVersion = "3.1.39"
 	// TermsVersion: tăng khi sửa web/legal/DieuKhoanSuDung.txt
-	TermsVersion = "1.1"
+	TermsVersion = "1.2"
 )
 
 func main() {
