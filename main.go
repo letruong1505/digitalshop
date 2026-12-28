@@ -24,7 +24,7 @@ const (
 	AppName    = "Digital Shop"
 	AppVersion = "3.1.39"
 	// TermsVersion: tăng khi sửa web/legal/DieuKhoanSuDung.txt
-	TermsVersion = "1.2"
+	TermsVersion = "1.3"
 )
 
 func main() {

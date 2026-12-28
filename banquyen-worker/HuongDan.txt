@@ -26,7 +26,7 @@ Giải nén file zip này vào D:\banquyen-worker, mở cmd tại thư mục đ�
       npx wrangler d1 execute namlinh-banquyen --remote --file=schema.sql
 
 4) Kiểm tra giá trong wrangler.toml, dòng PRICES (đồng):
-      1 năm 1.500.000 · 2 năm 2.700.000 · vĩnh viễn 4.500.000  (cùng giá cho Shop và FnB)
+      1 năm 1.490.000 · 2 năm 2.490.000 · vĩnh viễn 5.500.000  (cùng giá cho Shop và FnB)
    Đây là giá mình lấy theo bảng giá gói Cơ bản đã chọn trước đó. SỬA nếu bạn muốn khác.
    Dòng PLAN = "hddt" nghĩa là mọi bản quyền bán ra đều mở đủ tính năng, kể cả hóa đơn điện tử.
    Muốn khóa phần hóa đơn thì đổi thành PLAN = "co-ban".
@@ -58,7 +58,7 @@ Giải nén file zip này vào D:\banquyen-worker, mở cmd tại thư mục đ�
 
 PHẦN B. THỬ BẰNG TIỀN THẬT TRƯỚC KHI BÁN
 ----------------------------------------
-1) Tạm đặt giá thử: trong wrangler.toml đổi "1y":1500000 của fnb thành "1y":2000, chạy: npx wrangler deploy
+1) Tạm đặt giá thử: trong wrangler.toml đổi "1y":1490000 của fnb thành "1y":2000, chạy: npx wrangler deploy
 2) Mở https://namlinh-banquyen.namlinh.workers.dev/mua?sp=fnb , nhập mã máy (lấy trong phần mềm, Cài đặt -> Bản quyền),
    chọn 1 năm, điền thông tin, quét QR chuyển 2.000đ. Chỉ vài chục giây sau trang hiện mã kích hoạt.
 3) Vào /admin: đơn phải ở trạng thái "Đã cấp". Trong phần mềm: bấm "Nhận mã đã mua" (cần bản phần mềm mới có nút này).
