@@ -468,8 +468,29 @@ async function admin(req, url, env) {
   return fail("Không có", 404);
 }
 
+// Trang mua trên website công ty (namlinh.com.vn/mua) gọi được 2 đường dẫn: bảng giá và tạo/xem đơn.
+// http://localhost:8000 để xem thử trang trên máy trước khi tải lên hosting. Trang quản trị và SePay không mở CORS.
+const WEB_ORIGINS = ["https://namlinh.com.vn", "https://www.namlinh.com.vn", "http://localhost:8000"];
+const WEB_PATHS = new Set(["/api/config", "/api/order"]);
+
 export default {
   async fetch(req, env) {
+    const origin = req.headers.get("origin");
+    const cors = origin && WEB_ORIGINS.includes(origin) && WEB_PATHS.has(new URL(req.url).pathname) ? { "access-control-allow-origin": origin, vary: "Origin" } : null;
+    if (req.method === "OPTIONS") {
+      if (!cors) return new Response(null, { status: 403 });
+      return new Response(null, { status: 204, headers: { ...cors, "access-control-allow-methods": "GET, POST, OPTIONS", "access-control-allow-headers": "content-type", "access-control-max-age": "86400" } });
+    }
+    const res = await route(req, env);
+    if (!cors) return res;
+    const headers = new Headers(res.headers);
+    for (const [k, v] of Object.entries(cors)) headers.set(k, v);
+    return new Response(res.body, { status: res.status, headers });
+  },
+};
+
+async function route(req, env) {
+  {
     const url = new URL(req.url);
     const p = url.pathname;
     try {
@@ -488,5 +509,5 @@ export default {
       console.error(e);
       return fail("Lỗi máy chủ, thử lại sau", 500);
     }
-  },
-};
+  }
+}
