@@ -136,7 +136,7 @@ VIEWS.products = function () {
     const e = expInfo(p); if (e.expired > 0) exp++; else if (e.level) near++;
   }
   const F = S.pFilter;
-  const stat = (k, t, v, cls) => `<button class="stat ${cls || ""}" data-act="pFilter" data-v="${k}" aria-pressed="${F === k}"><div class="k">${t}</div><div class="v">${v}</div></button>`;
+  const stat = (k, t, v, cls) => `<button class="stat ${(v && cls) || ""}" data-act="pFilter" data-v="${k}" aria-pressed="${F === k}"><div class="k">${t}</div><div class="v">${v}</div></button>`;
   const gs = groups();
   if (S.pGroup && !gs.includes(S.pGroup)) S.pGroup = "";
   const gq = S.pGroup ? "?group=" + encodeURIComponent(S.pGroup) : "";
