@@ -1,0 +1,38 @@
+name: Build thử (không phát hành)
+
+# Dựng exe và bộ cài để thử trên máy, KHÔNG ký bản cập nhật, KHÔNG đưa lên R2 (khách không nhận được).
+# Tự chạy khi đẩy lên nhánh giao-dien/*, hoặc chạy tay. Tải file ở mục Artifacts của lượt chạy.
+on:
+  push:
+    branches: ["giao-dien/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Cài công cụ build
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq nsis mingw-w64 binutils-mingw-w64-x86-64 libc-bin
+      - name: Kiểm thử
+        run: go vet ./... && go test ./...
+      - name: Build exe và bộ cài
+        run: sh installer/build.sh
+      - name: Đặt tên file
+        run: |
+          VER=$(grep -oE 'AppVersion *= *"[0-9.]+"' main.go | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
+          mkdir -p thu
+          cp dist/TapHoaX-CaiDat-$VER.exe "thu/DigitalShop-CaiDat-$VER-BanThu.exe"
+          cp dist/TapHoaX.exe "thu/DigitalShop-$VER-BanThu.exe"
+          ls -la thu
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DigitalShop-ban-thu
+          path: thu/
+          retention-days: 14
