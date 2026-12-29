@@ -407,3 +407,101 @@ tbody tr:hover{background:color-mix(in srgb,var(--green) 5%,var(--surface))}
 .tile:hover{box-shadow:0 4px 14px rgba(16,40,26,.08)}
 h1,h2,h3{text-wrap:balance}
 @media (max-width:899px){.pos .shelf{padding:0 max(10px,env(safe-area-inset-right,0px)) 0 max(10px,env(safe-area-inset-left,0px))}}
+
+/* ===================== LÀM MỚI GIAO DIỆN 3.2 (TASTE + Impeccable, mạnh tay) =====================
+   Ý tưởng: "quầy tạp hóa" — nền giấy kraft nhạt, thanh bên sáng màu giấy, xanh đậm là màu cửa hàng,
+   vàng nhãn giá làm điểm nhấn. Chỉ đổi hình thức (CSS), không đổi chức năng. Chế độ tối giữ bảng màu tối cũ. */
+@media (prefers-color-scheme:light){:root{
+  --bg:#F3EFE6; --surface:#FFFFFF; --sunk:#EBE5D8; --ink:#17241C; --muted:#606A5E; --line:#DCD4C3;
+  --green:#0E5E3B; --green-2:#0A4A2E; --green-soft:#DDEDE3; --green-text:#0C5A38;
+  --tag:#F4C531; --tag-ink:#2E2300;
+  --side-bg:#FBF8F1; --side-ink:#26332A; --side-line:#E6DFCF;
+  --shadow:0 1px 2px rgba(40,32,10,.05),0 6px 20px rgba(40,32,10,.06);
+  --r:12px;
+}}
+@media (prefers-color-scheme:dark){:root{--side-bg:#121A16;--side-ink:#E3EBE5;--side-line:#29352E}}
+
+/* Thanh bên: sáng màu giấy, mục đang chọn là nút xanh đặc */
+.shell{grid-template-columns:232px minmax(0,1fr)}
+.side{background:var(--side-bg);color:var(--side-ink);border-right:1px solid var(--side-line);padding:18px 12px;gap:3px}
+.brand{border-bottom:1px solid var(--side-line);padding:2px 10px 16px;margin-bottom:10px}
+.brand small{color:var(--green-text);opacity:1;font-weight:700;display:flex;align-items:center;gap:6px}
+.brand small::before{content:"";width:14px;height:10px;background:var(--tag);clip-path:polygon(4px 0,100% 0,100% 100%,4px 100%,0 50%);border-radius:0 2px 2px 0}
+.brand b{font-size:21px;text-transform:none;letter-spacing:-.01em;color:var(--ink);margin-top:4px}
+.brand span{color:var(--muted);opacity:1}
+.nav{opacity:1;color:var(--side-ink);padding:10px 12px;border-radius:10px;font-weight:600;font-size:14.5px}
+.nav svg{color:var(--muted)}
+.nav:hover{background:var(--sunk)}
+.nav[aria-current="page"]{background:var(--green);color:#fff;box-shadow:0 4px 12px rgba(14,94,59,.22)}
+.nav[aria-current="page"] svg{color:var(--tag)}
+.navsep{background:var(--side-line)}
+.side .me{opacity:1;color:var(--muted);border-top:1px solid var(--side-line);margin-top:auto;padding-top:14px}
+.side{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+
+/* Đầu trang: tiêu đề lớn, nút phụ gọn, nút chính nổi */
+.page{padding:26px 32px 48px}
+.head{margin-bottom:20px;gap:8px}
+.head h1{font-size:28px;letter-spacing:-.02em}
+.btn{border-radius:10px;border-color:var(--line);font-weight:600}
+.btn:hover{border-color:var(--green);color:var(--green-text)}
+.btn.pri{box-shadow:0 4px 12px rgba(14,94,59,.22)}
+.btn.pri:hover{color:#fff}
+
+/* Thẻ số liệu: số to, nhãn nhỏ phía trên, cảnh báo bằng chấm màu thay cho tô màu cả số */
+.stats{gap:12px;grid-template-columns:repeat(auto-fit,minmax(132px,1fr))}
+.stat{border:0;border-radius:14px;padding:14px 16px 16px;box-shadow:var(--shadow)}
+.stat .k{font-size:13px;display:flex;align-items:center;gap:6px}
+.stat .v{font-size:clamp(17px,1.55vw,26px);font-weight:800;letter-spacing:-.02em;margin-top:6px;color:var(--ink)}
+.stat.warn .v,.stat.bad .v,.stat.good .v{color:var(--ink)}
+.stat.warn .k::before,.stat.bad .k::before,.stat.good .k::before{content:"";width:8px;height:8px;border-radius:50%;flex:none}
+.stat.warn .k::before{background:#D99A00}.stat.bad .k::before{background:var(--red)}.stat.good .k::before{background:var(--green)}
+.stat.main{background:var(--green);color:#fff}
+.stat.main .v{color:#fff}
+button.stat[aria-pressed="true"]{box-shadow:0 0 0 2px var(--green),var(--shadow)}
+
+/* Bảng: nổi trên nền, tiêu đề trắng có gạch dưới, hàng thoáng */
+.tbl{border:0;border-radius:14px;box-shadow:var(--shadow)}
+th{background:var(--surface);border-bottom:2px solid var(--line);padding:12px 16px;font-size:13px}
+td{padding:13px 16px}
+.pn{font-size:15px}
+td .pill{font-size:12px;padding:2px 10px}
+
+/* Ô tìm kiếm và nhóm hàng */
+.in{border-radius:10px;min-height:44px;border-color:var(--line)}
+.search>.in{padding-left:40px;box-shadow:var(--shadow);border-color:transparent}
+.chip{padding:6px 12px;border-color:var(--line)}
+.chip[aria-pressed="true"]{background:var(--green);border-color:var(--green);color:#fff}
+
+/* Bán hàng: thẻ hàng to, giá nổi; giỏ hàng như tờ hóa đơn */
+.pos{grid-template-columns:minmax(0,1fr) 440px}
+.pos .shelf{padding:20px 22px;gap:14px}
+.tiles{grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:12px}
+.tile{border:0;border-radius:14px;padding:14px;min-height:132px;gap:10px;box-shadow:var(--shadow)}
+.tile:hover{box-shadow:0 0 0 2px var(--green),var(--shadow)}
+.tile .nm{font-size:15px;font-weight:700}
+.tile .tag{font-size:17px;padding:3px 12px 3px 19px}
+.tile .st{font-size:12px}
+.cart{background:var(--paper,#FFFDF6);border-left:1px solid var(--line)}
+.tabs{padding:14px 16px 0;background:var(--surface)}
+.tabs button{border-radius:10px 10px 0 0;padding:8px 14px}
+.cust{padding:14px 18px}
+.custbtn{border-radius:10px;padding:10px 12px;background:var(--surface)}
+.lines{padding:4px 18px}
+.line{padding:12px 0}
+.line .ln{font-size:15px}
+.pay{border-top:0;background:var(--surface);box-shadow:0 -6px 20px rgba(40,32,10,.06);padding:16px 18px 18px;gap:12px}
+.due{font-size:38px;color:var(--green-text)}
+.pay .btn.lg{min-height:58px;font-size:18px;border-radius:14px}
+
+/* Điện thoại: thanh trên sáng, thanh dưới có nút chọn xanh */
+@media (max-width:899px){
+  .page{padding:14px max(14px,env(safe-area-inset-right,0px)) calc(96px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px))}
+  .head h1{font-size:23px}
+  .mtop{background:var(--side-bg);color:var(--ink);border-bottom:1px solid var(--side-line)}
+  .mtop b{text-transform:none;font-size:18px;letter-spacing:-.01em}
+  .mtop button,.mtop a{color:var(--ink)}
+  .bottom button[aria-current="page"]{background:var(--green);color:#fff}
+  .tiles{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+  .tile{min-height:120px;padding:12px}
+  .pos .shelf{padding:12px max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px))}
+}
