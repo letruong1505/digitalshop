@@ -85,7 +85,7 @@ func TestLicenseClaim(t *testing.T) {
 	defer ts.Close()
 	os.Setenv("DS_BUY_URL", ts.URL)
 	defer os.Unsetenv("DS_BUY_URL")
-	if !strings.HasPrefix(buyURL("AAAA-BBBB-CCCC-DDDD"), ts.URL+"/mua?sp=shop&may=AAAA-BBBB-CCCC-DDDD") { t.Fatal("buyURL") }
+	if got := buyURL("AAAA-BBBB-CCCC-DDDD"); got != "https://namlinh.com.vn/mua.html?sp=shop&may=AAAA-BBBB-CCCC-DDDD#shop" { t.Fatal("buyURL", got) }
 	if _, got, err := licClaim(); err != nil || got { t.Fatalf("unpaid: %v %v", err, got) }
 	paid = true
 	st, got, err := licClaim()

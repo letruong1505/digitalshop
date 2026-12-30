@@ -24,8 +24,14 @@ func buyBase() string {
 	return buyBaseDefault
 }
 
+// Trang mua bản quyền trên website công ty (namlinh.com.vn/mua.html) tự chọn đúng phần mềm và điền sẵn mã máy.
+// Đặt DS_BUY_PAGE để thử với trang khác. Máy chủ bản quyền (buyBase) vẫn lo đơn, kích hoạt, nhận mã.
+const buyPageDefault = "https://namlinh.com.vn/mua.html"
+
 func buyURL(machine string) string {
-	return buyBase() + "/mua?sp=" + buyProduct + "&may=" + url.QueryEscape(machine)
+	page := strings.TrimSpace(os.Getenv("DS_BUY_PAGE"))
+	if page == "" { page = buyPageDefault }
+	return page + "?sp=" + buyProduct + "&may=" + url.QueryEscape(machine) + "#" + buyProduct
 }
 
 // licClaim hỏi máy chủ bản quyền xem máy này đã mua chưa; nếu có thì kích hoạt luôn.
