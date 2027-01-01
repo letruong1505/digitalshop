@@ -51,6 +51,8 @@ const IC = {
   inin: '<path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/><path d="M14 2v6h6M12 11v7m0 0-3-3m3 3 3-3"/>',
   import: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  license: '<path d="M12 3 4 6v6c0 4.6 3.4 8.3 8 9 4.6-.7 8-4.4 8-9V6z"/><path d="m9 12 2 2 4-4"/>',
+  guide: '<path d="M12 2 3 7l9 5 9-5z"/><path d="m3 12 9 5 9-5M3 17l9 5 9-5"/>',
   more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   print: '<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6z"/>',
@@ -62,7 +64,7 @@ const icon = (k, cls = "") => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="
 const NAV = [
   ["pos", "Bán hàng", "sell"], ["orders", "Đơn đặt / Zalo", "sell"], ["products", "Hàng hóa"], ["receipts", "Nhập hàng", "stock|money"], ["inin", "Hóa đơn đầu vào", "tax"], ["counts", "Kiểm kho", "stock"],
   ["customers", "Khách hàng", "sell|money"], ["suppliers", "Nhà cung cấp", "stock|money"], ["cash", "Sổ quỹ", "money"], ["report", "Báo cáo", "report"], ["combos", "Combo & khuyến mãi", "manage|marketing"],
-  ["import", "Nhập từ Excel", "import"], ["settings", "Cài đặt", "admin"],
+  ["import", "Nhập từ Excel", "import"], ["settings", "Cài đặt", "admin"], ["license", "Thông tin bản quyền", "admin"], ["guide", "Hướng dẫn sử dụng"],
 ];
 const ROLE_NAME = { owner: "Chủ cửa hàng", manager: "Quản lý", cashier: "Thu ngân", warehouse: "Thủ kho", accountant: "Kế toán" };
 const PERM_PRESET = { owner: ["manage", "sell", "stock", "money", "report", "tax", "import", "cost", "price", "marketing"], manager: ["manage", "sell", "stock", "money", "report", "tax", "import", "cost", "price", "marketing"], cashier: ["sell"], warehouse: ["stock", "cost"], accountant: ["money", "report", "tax", "cost"] };
@@ -629,7 +631,7 @@ function licBar() {
   const d = document.createElement("div");
   d.id = "licBar";
   d.style.cssText = "margin:0 0 10px;padding:9px 14px;border-radius:8px;font-size:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:" + (bad ? "#fde2e0;color:#8a1c14" : "#fff4d6;color:#6b4a00");
-  d.innerHTML = "<span style='flex:1'>" + esc(msg) + "</span>" + (isAdmin() ? "<button class='btn sm' data-act='go' data-v='settings'>Bản quyền</button>" : "<span class='ps'>Nhờ chủ cửa hàng xử lý</span>");
+  d.innerHTML = "<span style='flex:1'>" + esc(msg) + "</span>" + (isAdmin() ? "<button class='btn sm' data-act='go' data-v='license'>Bản quyền</button>" : "<span class='ps'>Nhờ chủ cửa hàng xử lý</span>");
   main.prepend(d);
 }
 

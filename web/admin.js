@@ -783,7 +783,7 @@ VIEWS.settings = function () {
   const st = S.settings, own = isAdmin();
   const lan = S.lan[0] || "";
   $("#main").innerHTML = `<div class="page" style="max-width:980px"><div class="head"><h1>Cài đặt</h1><span class="ps">Digital Shop ${esc(S.appVersion || "")}</span></div>
-  ${own ? `<div class="card stack" style="margin-bottom:14px"><h2>Bản quyền</h2><div id="licBox" class="stack"><div class="ps">Đang tải…</div></div></div>
+  ${own ? `<div class="banner" style="margin-bottom:14px">Bản quyền, mã máy và điều khoản sử dụng nằm ở mục <button class="btn sm" data-act="go" data-v="license">Thông tin bản quyền</button></div>
   <form id="setForm" class="stack">
     <div class="card stack"><h2>Cửa hàng</h2><div class="grid2">
       <div class="field full"><label for="st-name">Tên cửa hàng (in trên hóa đơn)</label><input id="st-name" class="in" value="${esc(st.shopName || "")}"></div>
@@ -852,14 +852,26 @@ VIEWS.settings = function () {
       <div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn" data-act="updCheck">Kiểm tra bản mới</button>
       <label class="check"><input type="checkbox" id="upd-auto" ${st.updateOff ? "" : "checked"}> Tự kiểm tra mỗi ngày</label></div></div>` : ""}
     ${own ? `<div class="card stack" style="margin-top:14px"><h2>Thiết bị đang kết nối</h2><div id="presBox" class="ps">Đang tải…</div></div>` : ""}
-    <div class="card stack" style="margin-top:14px"><h2>Giới thiệu & giấy phép</h2>
-      <p class="ps" style="margin:0">Digital Shop ${esc(S.appVersion || "")} · Điều khoản sử dụng phiên bản ${esc(st.termsVersion || "1.0")}${st.termsAt ? ` · ${esc(st.termsBy || "chủ cửa hàng")} đồng ý ngày ${new Date(st.termsAt).toLocaleDateString("vi-VN")}` : ""}.</p>
-      <div class="row"><button class="btn sm" data-act="legal" data-f="DieuKhoanSuDung">Xem điều khoản sử dụng</button><button class="btn sm" data-act="legal" data-f="GiayPhepBenThuBa">Giấy phép bên thứ ba</button></div></div>
     <div class="row" style="margin-top:14px"><span class="grow"></span><button class="btn" data-act="logout">Đăng xuất (${esc(S.me.name)})</button></div>
   </div>`;
   const f = $("#setForm"); if (f) f.addEventListener("submit", saveSettings);
-  if (own) { loadLic(); loadBackups(); loadExt(); presLoad(); }
+  if (own) { loadBackups(); loadExt(); presLoad(); }
   loadPrinters();
+};
+/* Thông tin bản quyền: tách khỏi Cài đặt (trạng thái, mua/gia hạn, mã máy, hỗ trợ, điều khoản) */
+VIEWS.license = function () {
+  const st = S.settings, own = isAdmin();
+  $("#main").innerHTML = `<div class="page stack" style="max-width:980px"><div class="head"><h1>Thông tin bản quyền</h1><span class="ps">Digital Shop ${esc(S.appVersion || "")}</span></div>
+    ${own ? `<div class="card stack"><h2>Bản quyền</h2><div id="licBox" class="stack"><div class="ps">Đang tải…</div></div></div>` : `<div class="card ps">Bản quyền do chủ cửa hàng quản lý.</div>`}
+    <div class="card stack"><h2>Hỗ trợ</h2>
+      <div class="grid2"><div><div class="ps">Zalo, điện thoại</div><b class="num" style="font-size:18px;user-select:all">0968.646.853</b></div>
+      <div><div class="ps">Email</div><b style="font-size:16px;user-select:all">hotro@namlinh.com.vn</b></div></div>
+      <p class="ps" style="margin:0">Từ 8:00 đến 18:00. Khi nhờ hỗ trợ bản quyền, gửi kèm mã máy ở phần Bản quyền.</p></div>
+    <div class="card stack"><h2>Giới thiệu & giấy phép</h2>
+      <p class="ps" style="margin:0">Digital Shop ${esc(S.appVersion || "")} · Điều khoản sử dụng phiên bản ${esc(st.termsVersion || "1.0")}${st.termsAt ? ` · ${esc(st.termsBy || "chủ cửa hàng")} đồng ý ngày ${new Date(st.termsAt).toLocaleDateString("vi-VN")}` : ""}.</p>
+      <div class="row"><button class="btn sm" data-act="legal" data-f="DieuKhoanSuDung">Xem điều khoản sử dụng</button><button class="btn sm" data-act="legal" data-f="GiayPhepBenThuBa">Giấy phép bên thứ ba</button></div></div>
+  </div>`;
+  if (own) loadLic();
 };
 function usersHtml() {
   const own = isAdmin();

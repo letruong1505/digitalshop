@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hướng dẫn sử dụng 3D</title>
+<style>
+  :root { --acc:#0D6B42; --acc2:#0A5534; --soft:#D8EDE1; --hi:#F4C531; --ink:#16221B; --muted:#5A6A60; --page:#EDF1EE; --line:#D2DBD4; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; overflow:hidden; background:var(--page); color:var(--ink);
+    font-family:'Segoe UI','Be Vietnam Pro',system-ui,Roboto,Arial,sans-serif; }
+  #wrap { display:flex; height:100%; }
+  #stage { position:relative; flex:1; min-width:0; overflow:hidden; background:radial-gradient(ellipse at 50% 35%, #FBFCFB 0%, #E3ECE6 70%, #D5E2D9 100%); }
+  #stage canvas { display:block; width:100%; height:100%; cursor:grab; touch-action:none; }
+  #stage canvas:active { cursor:grabbing; }
+  #labels { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+  .tag { position:absolute; left:0; top:0; white-space:nowrap; font-size:12.5px; font-weight:600; padding:4px 10px; border-radius:8px;
+    background:rgba(255,255,255,.95); color:var(--ink); box-shadow:0 2px 8px rgba(16,40,26,.18); border:1px solid var(--line); transition:opacity .25s; }
+  .tag.sea { background:#1F5C99; color:#fff; border-color:transparent; }
+  .tag.amber { background:var(--hi); color:#352800; border-color:transparent; }
+  .tag.green { background:var(--acc); color:#fff; border-color:transparent; }
+  #hint { position:absolute; left:14px; bottom:12px; font-size:12px; color:var(--muted); background:rgba(255,255,255,.75); padding:5px 10px; border-radius:8px; pointer-events:none; }
+  #nogl { display:none; position:absolute; inset:0; align-items:center; justify-content:center; text-align:center; padding:40px; color:var(--muted); font-size:15px; line-height:1.6; }
+  body.nogl #nogl { display:flex; } body.nogl #hint { display:none; }
+  #side { width:410px; flex:none; background:#fff; border-left:1px solid var(--line); display:flex; flex-direction:column; min-height:0; }
+  #side header { padding:18px 22px 8px; }
+  #side header .k { font-size:12px; color:var(--muted); letter-spacing:.3px; text-transform:uppercase; font-weight:600; }
+  #side header h1 { margin:4px 0 0; font-size:22px; color:var(--acc); }
+  #modes { display:flex; gap:6px; padding:4px 22px 8px; }
+  #modes button { flex:1; font:inherit; font-size:13.5px; font-weight:600; padding:8px 6px; border-radius:8px; cursor:pointer; border:1px solid var(--line); background:#F4F1EC; color:var(--ink); }
+  #modes button.on { background:var(--acc); border-color:var(--acc); color:#fff; }
+  #steps { display:flex; flex-wrap:wrap; gap:6px; padding:6px 22px 12px; border-bottom:1px solid var(--line); }
+  #steps button { width:32px; height:32px; border-radius:16px; border:1px solid var(--line); background:#fff; color:var(--ink); font:inherit; font-weight:700; font-size:13px; cursor:pointer; }
+  #steps button:hover { background:var(--soft); }
+  #steps button.on { background:var(--acc); color:#fff; border-color:var(--acc); }
+  #steps button.done { background:var(--soft); }
+  #body { flex:1; overflow:auto; padding:16px 22px; min-height:0; }
+  .n { color:var(--acc); font-weight:700; font-size:13px; }
+  #body h2, #doc h3 { margin:2px 0 12px; font-size:20px; line-height:1.3; }
+  #body p, #body ol, #doc p, #doc ol { margin:0 0 10px; font-size:14.5px; line-height:1.6; color:#2B3445; }
+  #body ol, #doc ol { padding-left:20px; } li { margin-bottom:6px; }
+  b.btn { display:inline-block; padding:0 7px; border-radius:6px; background:#F1EEE8; border:1px solid #D9D3C7; font-weight:600; font-size:13px; color:var(--ink); }
+  b.btn.pri { background:var(--acc); border-color:var(--acc); color:#fff; }
+  b.btn.grn { background:var(--soft); border-color:var(--acc); color:var(--acc2); }
+  .tip { margin-top:12px; padding:10px 12px; border-radius:10px; background:var(--soft); color:var(--acc2); font-size:13.5px; line-height:1.5; }
+  #nav { display:flex; gap:8px; align-items:center; padding:12px 22px 16px; border-top:1px solid var(--line); }
+  #nav button { font:inherit; font-weight:600; font-size:14px; padding:9px 14px; border-radius:8px; cursor:pointer; border:1px solid #D9D3C7; background:#F1EEE8; color:var(--ink); }
+  #nav #next { background:var(--acc); border-color:var(--acc); color:#fff; }
+  #nav #auto.on { background:var(--acc2); border-color:var(--acc2); color:#fff; }
+  #nav .sp { flex:1; } #count { font-size:13px; color:var(--muted); }
+  /* máy hẹp (điện thoại): cảnh ở trên, chữ ở dưới */
+  @media (max-width: 760px) {
+    #wrap { flex-direction:column; }
+    #stage { flex:none; height:44%; }
+    #side { width:auto; flex:1; border-left:0; border-top:1px solid var(--line); }
+    #side header { padding:10px 16px 4px; } #side header h1 { font-size:18px; } #side header .k { display:none; }
+    #modes, #steps { padding-left:16px; padding-right:16px; } #body { padding:12px 16px; } #nav { padding:10px 16px 12px; }
+    #hint { display:none; }
+    body.nogl #stage { display:none; }
+  }
+  /* bản chữ */
+  #doc { display:none; }
+  body.textmode { overflow:auto; background:#fff; } body.textmode #wrap { display:none; }
+  body.textmode #doc { display:block; max-width:760px; margin:0 auto; padding:20px 22px 40px; }
+  #doc h1 { font-size:24px; color:var(--acc); margin:0 0 14px; } #doc h2.mode { font-size:19px; margin:26px 0 8px; padding-top:14px; border-top:2px solid var(--line); color:var(--acc2); }
+  #doc section { padding:12px 0; border-bottom:1px solid var(--line); }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="stage">
+    <div id="labels"></div>
+    <div id="hint">Kéo để xoay · Lăn chuột hoặc chụm hai ngón để phóng to · Bấm đúp để về góc cũ</div>
+    <div id="nogl">Máy này chưa hiển thị được hình 3D.<br>Nội dung từng bước vẫn đọc được ở phần chữ.</div>
+  </div>
+  <aside id="side">
+    <header><div class="k">Hướng dẫn sử dụng 3D</div><h1 id="title"></h1></header>
+    <div id="modes"></div>
+    <div id="steps"></div>
+    <div id="body"></div>
+    <div id="nav">
+      <button id="prev">◀ Trước</button>
+      <button id="next">Tiếp ▶</button>
+      <span class="sp"></span>
+      <span id="count"></span>
+      <button id="auto" title="Tự chuyển sang bước tiếp theo">Tự chạy</button>
+    </div>
+  </aside>
+</div>
+<div id="doc"></div>
+<script src="huongdan.js"></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+{
+  "name": "huongdan3d",
+  "private": true,
+  "description": "Hướng dẫn sử dụng 3D trong phần mềm (dựng ra web/huongdan)",
+  "scripts": { "build": "sh build.sh" },
+  "devDependencies": { "esbuild": "0.28.2", "three": "0.182.0" }
+}
