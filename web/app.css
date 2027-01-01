@@ -505,3 +505,12 @@ td .pill{font-size:12px;padding:2px 10px}
   .tile{min-height:120px;padding:12px}
   .pos .shelf{padding:12px max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px))}
 }
+
+/* ---------- soạn bài đăng Facebook ---------- */
+.fbp{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:20px;align-items:start}
+.fbp-prev canvas{width:100%;height:auto;aspect-ratio:1/1;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.18);display:block}
+.fbp .chips{display:flex;flex-wrap:wrap;gap:6px}
+.fbdot{display:inline-block;width:14px;height:14px;border-radius:50%;border:3px solid;margin-right:6px;vertical-align:-2px}
+.fbp textarea{min-height:190px;font-family:inherit;line-height:1.45}
+.fbp-help{margin:0;padding-left:20px;display:grid;gap:4px}
+@media (max-width:760px){.fbp{grid-template-columns:1fr}}

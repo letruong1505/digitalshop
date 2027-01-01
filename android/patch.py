@@ -30,7 +30,7 @@ public class DsUpdater {
 
     private void js(final String code) { act.runOnUiThread(new Runnable() { public void run() { web.evaluateJavascript(code, null); } }); }
     private void state(String st, String msg) { js("window.dsApkState&&window.dsApkState(" + q(st) + "," + q(msg) + ")"); }
-    private static String q(String s) { return "'" + (s == null ? "" : s.replace("\\", "\\\\").replace("'", "\\'")) + "'"; }
+    private static String q(String s) { return "'" + (s == null ? "" : s.replace("\\", "\\\\").replace("'", "\\'").replace("\r", " ").replace("\n", " ")) + "'"; }
 
     @JavascriptInterface
     public boolean available() { return true; }
@@ -129,6 +129,77 @@ public class DsUpdater {
     /** Gọi lại sau khi người dùng đã cho phép cài từ nguồn này. */
     @JavascriptInterface
     public void retryInstall() { if (pending != null && pending.exists()) launch(); else state("error", "Chưa có file, hãy bấm tải lại"); }
+
+    /* ---------- Bài đăng Facebook: phần mềm chỉ soạn sẵn, chủ quán tự đăng ---------- */
+    private static String fbName(String n) {
+        String s = n == null ? "" : n.replaceAll("[^A-Za-z0-9._-]", "_");
+        if (s.length() == 0) s = "bai-dang";
+        if (!s.toLowerCase().endsWith(".jpg")) s = s + ".jpg";
+        return s;
+    }
+
+    /** Chép nội dung vào bộ nhớ tạm rồi mở bảng chia sẻ ảnh để chủ quán chọn Facebook / Meta Business Suite. */
+    @JavascriptInterface
+    public void fbShare(final String b64, final String text, final String name) {
+        act.runOnUiThread(new Runnable() { public void run() {
+            try {
+                android.content.ClipboardManager cm = (android.content.ClipboardManager) act.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+                if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("Bài đăng", text == null ? "" : text));
+                File dir = new File(act.getCacheDir(), "fb");
+                dir.mkdirs();
+                File f = new File(dir, fbName(name));
+                FileOutputStream o = new FileOutputStream(f);
+                o.write(android.util.Base64.decode(b64, android.util.Base64.DEFAULT));
+                o.close();
+                Uri u = FileProvider.getUriForFile(act, act.getPackageName() + ".fileprovider", f);
+                Intent i = new Intent(Intent.ACTION_SEND);
+                i.setType("image/jpeg");
+                i.putExtra(Intent.EXTRA_STREAM, u);
+                i.putExtra(Intent.EXTRA_TEXT, text == null ? "" : text);
+                i.setClipData(android.content.ClipData.newRawUri("", u));
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                Intent c = Intent.createChooser(i, "Đăng lên Facebook");
+                c.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                act.startActivity(c);
+                js("window.dsFbState&&window.dsFbState('shared','')");
+            } catch (Exception e) { js("window.dsFbState&&window.dsFbState('error'," + q("Không mở được bảng chia sẻ: " + e.getMessage()) + ")"); }
+        } });
+    }
+
+    /** Lưu ảnh bài đăng vào thư mục Ảnh (Pictures/Digital Shop). Android 9 trở xuống: báo để chuyển sang chia sẻ. */
+    @JavascriptInterface
+    public void fbSave(final String b64, final String name) {
+        new Thread(new Runnable() { public void run() {
+            try {
+                if (Build.VERSION.SDK_INT < 29) { js("window.dsFbState&&window.dsFbState('nosave','')"); return; }
+                byte[] data = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
+                android.content.ContentValues v = new android.content.ContentValues();
+                v.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, fbName(name));
+                v.put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+                v.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/Digital Shop");
+                Uri u = act.getContentResolver().insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+                if (u == null) throw new Exception("không tạo được file");
+                java.io.OutputStream o = act.getContentResolver().openOutputStream(u);
+                o.write(data);
+                o.close();
+                js("window.dsFbState&&window.dsFbState('saved'," + q("Đã lưu ảnh vào thư mục Ảnh/Digital Shop") + ")");
+            } catch (Exception e) { js("window.dsFbState&&window.dsFbState('error'," + q("Không lưu được ảnh: " + e.getMessage()) + ")"); }
+        } }).start();
+    }
+
+    /** Mở fanpage trong ứng dụng Facebook hoặc trình duyệt. Chỉ nhận địa chỉ https của Facebook. */
+    @JavascriptInterface
+    public void fbOpen(final String url) {
+        try {
+            Uri u = Uri.parse(url == null ? "" : url);
+            String h = u.getHost() == null ? "" : u.getHost().toLowerCase();
+            boolean ok = "https".equals(u.getScheme()) && (h.equals("facebook.com") || h.endsWith(".facebook.com") || h.equals("fb.com") || h.endsWith(".fb.com") || h.equals("fb.me"));
+            if (!ok) { js("window.dsFbState&&window.dsFbState('error','Link fanpage không hợp lệ')"); return; }
+            Intent i = new Intent(Intent.ACTION_VIEW, u);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            act.startActivity(i);
+        } catch (Exception e) { js("window.dsFbState&&window.dsFbState('error'," + q("Không mở được Facebook: " + e.getMessage()) + ")"); }
+    }
 
     private void launch() {
         try {
